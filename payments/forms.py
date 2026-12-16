@@ -27,6 +27,9 @@ class OnlinePaymentForm(forms.ModelForm):
         bill = kwargs.pop('bill', None)
         super().__init__(*args, **kwargs)
         
+        # Only offer payment types that actually work (PayPal/PayMaya are not set up)
+        self.fields['payment_method'].choices = [('gcash', 'GCash'), ('walk_in', 'Pay at the office')]
+
         if bill:
             self.fields['amount'].initial = bill.balance
             self.fields['amount'].widget.attrs['readonly'] = True

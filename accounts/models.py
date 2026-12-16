@@ -31,6 +31,9 @@ class User(AbstractUser):
     # Membership request fields
     is_membership_approved = models.BooleanField(default=False)
     membership_request_date = models.DateTimeField(null=True, blank=True)
+    privacy_consent_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When the person agreed to the Privacy Notice (Data Privacy Act of 2012)')
     
     class Meta:
         ordering = ['username']
@@ -52,7 +55,7 @@ class User(AbstractUser):
     @property
     def has_unpaid_bills(self):
         from billing.models import Bill
-        return Bill.objects.filter(customer=self, payment_status='unpaid').exists()
+        return Bill.objects.filter(customer=self, balance__gt=0).exists()
 
     @property
     def is_admin(self):
@@ -89,6 +92,9 @@ class MembershipRequest(models.Model):
         related_name='processed_requests'
     )
     notes = models.TextField(blank=True)
+    privacy_consent_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When the applicant agreed to the Privacy Notice (Data Privacy Act of 2012)')
     
     # Created user reference (after approval)
     created_user = models.OneToOneField(

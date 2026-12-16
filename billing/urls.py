@@ -13,6 +13,7 @@ urlpatterns = [
     
     # Staff dashboard
     path('staff/dashboard/', views.staff_dashboard, name='staff_dashboard'),
+    path('staff/activities/', views.staff_activities, name='staff_activities'),
     path('staff/bills/create/', views.create_bill, name='create_bill'),
     path('staff/bills/<int:bill_id>/edit/', views.edit_bill, name='edit_bill'),
     path('staff/customers/', views.customer_list, name='customer_list'),

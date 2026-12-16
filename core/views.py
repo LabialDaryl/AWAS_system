@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from notifications.models import Notification
 from .forms import ConnectionRequestForm
+from accounts.membership import submit_connection_request
 from billing.models import WaterUpdate
 
 
@@ -22,7 +23,7 @@ def connection_request(request):
     if request.method == 'POST':
         form = ConnectionRequestForm(request.POST)
         if form.is_valid():
-            membership_request = form.save()
+            submit_connection_request(form)  # notifies staff and admins
             messages.success(
                 request, 
                 'Your water connection request has been submitted successfully! '
@@ -56,6 +57,11 @@ def home(request):
 def about(request):
     """About page"""
     return render(request, 'landing/about.html')
+
+
+def privacy_notice(request):
+    """Privacy Notice required by the Data Privacy Act of 2012 (RA 10173)."""
+    return render(request, 'landing/privacy.html')
 
 
 def contact(request):

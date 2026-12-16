@@ -1,22 +1,57 @@
 {% extends 'staff/base_staff.html' %}
 {% block staff_content %}
 <h2>Membership Requests</h2>
+<p class="text-muted">New members cannot sign in until a staff member or admin approves them.
+  Check the water meter ID and address before approving. The applicant gets an SMS either way.</p>
+
+<form method="get" class="mb-3">
+  <label for="status" class="form-label me-2">Show</label>
+  <select id="status" name="status" class="form-select d-inline-block w-auto" onchange="this.form.submit()">
+    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Waiting for approval</option>
+    <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+    <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+  </select>
+</form>
+
 <table class="table table-striped mt-3">
-  <thead><tr><th>Name</th><th>Email</th><th>Purok</th><th>Status</th><th>Action</th></tr></thead>
+  <thead>
+    <tr><th>Name</th><th>Contact</th><th>Purok / address</th><th>How they applied</th><th>Date</th><th>Status</th><th>Action</th></tr>
+  </thead>
   <tbody>
     {% for r in requests %}
       <tr>
         <td>{{ r.full_name }}</td>
-        <td>{{ r.email }}</td>
-        <td>{{ r.purok_number }}</td>
-        <td>{{ r.get_status_display }}</td>
+        <td>{{ r.phone_number }}<br><span class="small text-muted">{{ r.email }}</span></td>
+        <td>Purok {{ r.purok_number }}<br><span class="small text-muted">{{ r.specific_address }}</span></td>
         <td>
-          <a class="btn btn-sm btn-success" href="/billing/staff/membership-requests/{{ r.id }}/approve/">Approve</a>
-          <a class="btn btn-sm btn-danger" href="/billing/staff/membership-requests/{{ r.id }}/reject/">Reject</a>
+          {% if r.created_user and r.status == 'pending' %}
+            Signed up online<br><span class="small">Meter ID: <strong>{{ r.created_user.water_meter_id }}</strong></span>
+          {% elif r.created_user %}
+            Account: {{ r.created_user.username }}
+          {% else %}
+            Connection request
+          {% endif %}
+        </td>
+        <td>{{ r.request_date|date:'M j, Y' }}</td>
+        <td>{{ r.get_status_display }}{% if r.processed_by %}<br><span class="small text-muted">by {{ r.processed_by.get_full_name }}</span>{% endif %}</td>
+        <td>
+          {% if r.status == 'pending' %}
+          <form method="post" action="{% url 'billing:approve_membership' r.id %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-success">Approve</button>
+          </form>
+          <form method="post" action="{% url 'billing:reject_membership' r.id %}" class="d-inline mt-1"
+                onsubmit="return confirm('Reject this request? The applicant will get an SMS.');">
+            {% csrf_token %}
+            <input type="text" name="reason" class="form-control form-control-sm d-inline-block w-auto"
+                   placeholder="Reason (optional)" aria-label="Reason for rejecting">
+            <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+          </form>
+          {% endif %}
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="5" class="text-center">No requests.</td></tr>
+      <tr><td colspan="7" class="text-center">No requests.</td></tr>
     {% endfor %}
   </tbody>
 </table>

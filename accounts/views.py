@@ -3,7 +3,7 @@ from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.contrib.auth.views import (
     PasswordResetView,
     PasswordResetDoneView,
@@ -14,7 +14,9 @@ from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth import get_user_model
 from django.utils.http import url_has_allowed_host_and_scheme
 from .models import User
+from django.core.exceptions import PermissionDenied
 from .forms import UserLoginForm, UserProfileForm, UserSearchForm, CustomerSelfRegistrationForm
+from .membership import register_customer
 
 
 def user_login(request):
@@ -33,6 +35,10 @@ def user_login(request):
                 if user.is_suspended:
                     messages.error(request, 'Your account has been suspended. Please contact staff.')
                     return redirect('core:landing')
+
+                if user.is_customer and not user.is_membership_approved:
+                    messages.info(request, 'Your account is still waiting for approval by the barangay water office. We will send you an SMS once it is approved.')
+                    return redirect('accounts:login')
                 
                 login(request, user)
                 messages.success(request, f'Welcome back, {user.get_full_name()}!')
@@ -115,14 +121,16 @@ def register_info(request):
     if request.method == 'POST':
         form = CustomerSelfRegistrationForm(request.POST)
         if form.is_valid():
-            user = form.save()
-            # Auto login newly registered user
-            raw_password = form.cleaned_data.get('password1')
-            auth_user = authenticate(username=user.username, password=raw_password)
-            if auth_user is not None:
-                login(request, auth_user)
-            messages.success(request, 'Registration successful. Welcome!')
-            return redirect('billing:customer_dashboard')
+            # The account waits for staff/admin approval; staff are notified.
+            register_customer(form)
+            messages.success(
+                request,
+                'Thank you for signing up. Your account will be checked by the barangay water office. '
+                'We will send an SMS to your contact number once it is approved, then you can sign in.')
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                from django.http import JsonResponse
+                return JsonResponse({'success': True, 'redirect': reverse('accounts:login')})
+            return redirect('accounts:login')
         else:
             messages.error(request, 'Please correct the errors below.')
     else:
@@ -132,10 +140,7 @@ def register_info(request):
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         from django.http import JsonResponse
         if request.method == 'POST':
-            if form.is_valid():
-                return JsonResponse({'success': True, 'redirect': '/customer/dashboard/'})
-            else:
-                return JsonResponse({'success': False, 'errors': form.errors})
+            return JsonResponse({'success': False, 'errors': form.errors})
     
     return render(request, 'accounts/register.html', {'form': form})
 
@@ -163,7 +168,14 @@ def edit_profile(request):
 
 @login_required
 def search_users(request):
-    """Search for registered users"""
+    """Search customers. Staff and admins only.
+
+    Customers may not look up other customers: their names and puroks are
+    personal data, and browsing them has no legitimate purpose for a customer
+    (Data Privacy Act of 2012, RA 10173: legitimate purpose and proportionality).
+    """
+    if not (request.user.is_staff_member or request.user.is_admin):
+        raise PermissionDenied
     form = UserSearchForm(request.GET or None)
     users = User.objects.filter(is_active=True, user_type='customer')
     

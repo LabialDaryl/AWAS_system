@@ -1,5 +1,7 @@
 from django.db import models
 from django.conf import settings
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from billing.models import Bill
 import uuid
@@ -17,6 +19,11 @@ class Payment(models.Model):
         ('bank_transfer', 'Bank Transfer'),
     ]
     
+    ALLOWED_STATUSES_BY_METHOD = {
+        'walk_in': {'pending', 'completed', 'failed', 'cancelled', 'refunded'},
+        'bank_transfer': {'pending', 'pending_verification', 'completed', 'failed', 'cancelled', 'refunded'},
+    }
+
     PAYMENT_STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('processing', 'Processing'),
@@ -130,19 +137,35 @@ class Payment(models.Model):
         # Normalize 'success' to 'completed' for consistency
         if self.payment_status == 'success':
             self.payment_status = 'completed'
-        
-        # Update bill amount_paid if payment is completed
-        if self.payment_status == 'completed' and self.pk:
-            old_payment = Payment.objects.filter(pk=self.pk).first()
-            if old_payment and old_payment.payment_status not in ['completed', 'success']:
-                self.bill.amount_paid += self.amount
-                self.bill.save()
+
+        # Keep status valid for the payment type. 'processing' only exists for
+        # online gateways; an office payment is either intended (pending) or done.
+        allowed = self.ALLOWED_STATUSES_BY_METHOD.get(self.payment_method)
+        if allowed and self.payment_status not in allowed:
+            self.payment_status = 'pending_verification' if self.payment_method == 'bank_transfer' else 'pending'
+
+        # A payment always belongs to the bill owner.
+        if self._state.adding and self.bill_id and self.customer_id != self.bill.customer_id:
+            raise ValueError('A payment must be made by the customer who owns the bill.')
         
         super().save(*args, **kwargs)
+
+        # Keep the bill's amount_paid in step with its payments (idempotent).
+        from .services import recalculate_bill_paid
+        recalculate_bill_paid(self.bill_id)
+        if Payment.bill.is_cached(self):
+            # Stop a stale cached bill from later overwriting the new total.
+            self.bill.refresh_from_db()
     
     @property
     def is_online_payment(self):
         return self.payment_method in ['gcash', 'paypal', 'paymaya']
+
+
+@receiver(post_delete, sender=Payment)
+def _recalculate_bill_after_payment_delete(sender, instance, **kwargs):
+    from .services import recalculate_bill_paid
+    recalculate_bill_paid(instance.bill_id)
 
 
 class PaymentProof(models.Model):
@@ -271,6 +294,8 @@ class PaymentAuditLog(models.Model):
         ('webhook_received', 'Webhook Received'),
         ('receipt_generated', 'Receipt Generated'),
         ('receipt_sent', 'Receipt Sent'),
+        ('payment_rejected', 'Payment Rejected'),
+        ('status_checked', 'Status Checked'),
     ]
     
     payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name='audit_logs', null=True, blank=True)

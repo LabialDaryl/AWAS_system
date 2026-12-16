@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from .models import User, MembershipRequest
 
@@ -8,7 +9,7 @@ class MembershipRequestForm(forms.ModelForm):
     
     agree_terms = forms.BooleanField(
         required=True,
-        label="I agree to the terms and conditions"
+        label="I have read the Privacy Notice and agree that AWAS may use my personal data for water billing and service"
     )
     
     class Meta:
@@ -79,7 +80,7 @@ class CustomerSelfRegistrationForm(UserCreationForm):
     specific_address = forms.CharField(widget=forms.Textarea(attrs={'rows': 2}), required=True)
     connection_type = forms.ChoiceField(choices=(), required=True)
     water_meter_id = forms.CharField(max_length=50, required=True, label='Water Meter ID Number')
-    agree_terms = forms.BooleanField(required=True, label='I agree to the Terms and Privacy Policy')
+    agree_terms = forms.BooleanField(required=True, label='I have read the Privacy Notice and agree that AWAS may use my personal data for water billing and service')
 
     class Meta:
         model = User
@@ -142,7 +143,11 @@ class CustomerSelfRegistrationForm(UserCreationForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.user_type = 'customer'
-        user.is_active = True  # allow immediate login
+        user.is_active = True
+        # New members wait for staff/admin approval before they can sign in
+        user.is_membership_approved = False
+        user.membership_request_date = timezone.now()
+        user.privacy_consent_at = timezone.now()
         # cast purok_number to int (ChoiceField returns str)
         try:
             user.purok_number = int(self.cleaned_data.get('purok_number'))

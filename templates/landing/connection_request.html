@@ -44,7 +44,7 @@
           <div class="col-12">
             <div class="form-check">
               {{ form.agree_terms }}
-              <label for="{{ form.agree_terms.auto_id }}" class="form-check-label ms-2">I agree to the terms and conditions</label>
+              <label for="{{ form.agree_terms.auto_id }}" class="form-check-label ms-2">I have read the <a href="{% url 'core:privacy' %}" target="_blank">Privacy Notice</a> and agree that AWAS may use my personal data for water billing and service</label>
               {% if form.agree_terms.errors %}
                 <div class="invalid-feedback d-block" role="alert">{{ form.agree_terms.errors|striptags }}</div>
               {% endif %}

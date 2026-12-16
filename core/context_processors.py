@@ -105,7 +105,7 @@ def get_system_notifications(request):
     # Only generate system notifications for customers
     if getattr(user, 'is_customer', False):
         # Unpaid bills
-        unpaid_qs = Bill.objects.filter(customer=user, payment_status='unpaid')
+        unpaid_qs = Bill.objects.filter(customer=user, balance__gt=0)
         for bill in unpaid_qs[:5]:
             items.append({
                 'id': f"bill:{bill.id}:unpaid",

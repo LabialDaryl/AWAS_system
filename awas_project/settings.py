@@ -9,11 +9,15 @@ import os
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-this-in-production')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+_INSECURE_DEV_KEY = 'django-insecure-change-this-in-production'
+SECRET_KEY = config('SECRET_KEY', default=_INSECURE_DEV_KEY)
+if not DEBUG and SECRET_KEY == _INSECURE_DEV_KEY:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('Set SECRET_KEY in the environment when DEBUG is False.')
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
@@ -46,6 +50,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -201,17 +206,14 @@ NOTIFICATIONS_USE_JSONFIELD = False  # We're using jsonfield instead of django-j
 NOTIFICATIONS_SOFT_DELETE = True
 NOTIFICATIONS_USE_ICONS = True
 
+# SMS (Semaphore). Leave SMS_PROVIDER=console to only log messages.
+SMS_PROVIDER = config('SMS_PROVIDER', default='console')
+SEMAPHORE_API_KEY = config('SEMAPHORE_API_KEY', default='')
+SEMAPHORE_SENDER_NAME = config('SEMAPHORE_SENDER_NAME', default='')
+
 # Notification settings for the UI
 NOTIFICATION_DAYS_BEFORE_DUE = config('NOTIFICATION_DAYS_BEFORE_DUE', default=5, cast=int)
 NOTIFICATION_DAYS_BEFORE_DISCONNECTION = config('NOTIFICATION_DAYS_BEFORE_DISCONNECTION', default=1, cast=int)
-
-# Celery Configuration (for background tasks)
-CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
-CELERY_RESULT_BACKEND = config('REDIS_URL', default='redis://localhost:6379/0')
-CELERY_ACCEPT_CONTENT = ['json']
-CELERY_TASK_SERIALIZER = 'json'
-CELERY_RESULT_SERIALIZER = 'json'
-CELERY_TIMEZONE = TIME_ZONE
 
 # Messages Framework
 from django.contrib.messages import constants as messages

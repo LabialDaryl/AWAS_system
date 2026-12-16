@@ -104,19 +104,23 @@ class Bill(models.Model):
         # Calculate balance
         self.balance = Decimal(self.total_amount) - paid
         
-        # Update payment status
-        if self.balance <= 0:
-            self.payment_status = 'paid'
-        elif self.amount_paid > 0:
-            self.payment_status = 'partially_paid'
-        elif timezone.now().date() > self.due_date:
-            self.payment_status = 'overdue'
-            self.is_overdue = True
-        else:
-            self.payment_status = 'unpaid'
+        # Status always follows the balance and the due date:
+        # paid > overdue (past due, money still owed, even if partly paid) > partially paid > unpaid
+        self.payment_status = self.expected_status(self.balance, paid)
+        self.is_overdue = self.payment_status == 'overdue'
         
         super().save(*args, **kwargs)
     
+    def expected_status(self, balance, paid, today=None):
+        today = today or timezone.localdate()
+        if balance <= 0:
+            return 'paid'
+        if self.due_date and today > self.due_date:
+            return 'overdue'
+        if paid > 0:
+            return 'partially_paid'
+        return 'unpaid'
+
     @property
     def is_due_soon(self):
         """Check if bill is due within notification period"""

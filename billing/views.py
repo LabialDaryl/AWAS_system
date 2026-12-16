@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db.models import Q, Sum, Count
 from datetime import datetime, timedelta
@@ -9,6 +10,7 @@ from django.core.paginator import Paginator
 import csv
 from urllib.parse import urlencode
 from accounts.models import User, MembershipRequest
+from accounts.membership import approve_request, reject_request
 from complaints.models import Complaint
 from payments.models import Payment
 from .models import Bill, WaterUpdate
@@ -27,7 +29,7 @@ def customer_dashboard(request):
     )
     # reverse to chronological order for charts
     recent_bills = list(reversed(recent_bills))
-    unpaid_bills = Bill.objects.filter(customer=request.user, payment_status='unpaid')
+    unpaid_bills = Bill.objects.filter(customer=request.user, balance__gt=0)
 
     # Recent activities (combine bills created, payments made, complaints created/updated)
     recent_payments = Payment.objects.filter(customer=request.user).order_by('-payment_date')[:5]
@@ -411,13 +413,14 @@ def customer_detail(request, customer_id):
     context = {
         'customer': customer,
         'bills': bills,
-        'total_unpaid': bills.filter(payment_status='unpaid').aggregate(Sum('balance'))['balance__sum'] or 0,
+        'total_unpaid': bills.filter(balance__gt=0).aggregate(Sum('balance'))['balance__sum'] or 0,
     }
     
     return render(request, 'staff/customer_detail.html', context)
 
 
 @login_required
+@require_POST
 def suspend_customer(request, customer_id):
     """Suspend a customer"""
     if not request.user.is_staff_member:
@@ -433,6 +436,7 @@ def suspend_customer(request, customer_id):
 
 
 @login_required
+@require_POST
 def reinstate_customer(request, customer_id):
     """Reinstate a suspended customer"""
     if not request.user.is_staff_member:
@@ -450,94 +454,60 @@ def reinstate_customer(request, customer_id):
 @login_required
 def membership_requests(request):
     """List membership requests"""
-    if not request.user.is_staff_member:
+    if not (request.user.is_staff_member or request.user.is_admin):
         messages.error(request, 'Access denied.')
         return redirect('core:home')
     
-    requests = MembershipRequest.objects.all()
+    requests = MembershipRequest.objects.select_related('created_user', 'processed_by')
     
     # Filter by status
     status_filter = request.GET.get('status', 'pending')
     if status_filter:
         requests = requests.filter(status=status_filter)
     
-    return render(request, 'staff/membership_requests.html', {'requests': requests})
+    return render(request, 'staff/membership_requests.html', {
+        'requests': requests, 'status_filter': status_filter})
 
 
 @login_required
+@require_POST
 def approve_membership(request, request_id):
-    """Approve a membership request and create user account"""
-    # Only admins can approve
-    if not getattr(request.user, 'is_admin', False):
-        messages.error(request, 'Only admins can approve membership requests.')
-        return redirect('billing:membership_requests')
-    
+    """Approve a membership request (staff or admin). The applicant gets an SMS."""
+    if not (request.user.is_staff_member or request.user.is_admin):
+        messages.error(request, 'Only staff or admins can approve membership requests.')
+        return redirect('core:home')
+
     membership_request = get_object_or_404(MembershipRequest, id=request_id)
-    
-    if membership_request.status != 'pending':
-        messages.warning(request, 'This request has already been processed.')
+    try:
+        user, created = approve_request(membership_request, request.user)
+    except ValueError as exc:
+        messages.warning(request, str(exc))
         return redirect('billing:membership_requests')
-    
-    # Create user account
-    username = f"{membership_request.first_name.lower()}{membership_request.last_name.lower()}"
-    base_username = username
-    counter = 1
-    
-    while User.objects.filter(username=username).exists():
-        username = f"{base_username}{counter}"
-        counter += 1
-    
-    user = User.objects.create_user(
-        username=username,
-        email=membership_request.email,
-        first_name=membership_request.first_name,
-        last_name=membership_request.last_name,
-        password=User.objects.make_random_password(),
-        user_type='customer',
-        phone_number=membership_request.phone_number,
-        purok_number=membership_request.purok_number,
-        specific_address=membership_request.specific_address,
-        connection_type=membership_request.connection_type,
-        is_membership_approved=True,
-        membership_request_date=membership_request.request_date
-    )
-    
-    # Update membership request
-    membership_request.status = 'approved'
-    membership_request.processed_by = request.user
-    membership_request.processed_date = timezone.now()
-    membership_request.created_user = user
-    membership_request.save()
-    
-    messages.success(
-        request, 
-        f'Membership approved! Account created with username: {username}. '
-        f'Please inform the customer to reset their password.'
-    )
-    
+
+    if created:
+        messages.success(request, f'Approved. Account created with username "{user.username}". '
+                                  f'The applicant was sent an SMS on how to set a password.')
+    else:
+        messages.success(request, f'Approved. {user.get_full_name()} can now sign in and was sent an SMS.')
     return redirect('billing:membership_requests')
 
 
 @login_required
+@require_POST
 def reject_membership(request, request_id):
-    """Reject a membership request"""
-    # Only admins can reject
-    if not getattr(request.user, 'is_admin', False):
-        messages.error(request, 'Only admins can reject membership requests.')
-        return redirect('billing:membership_requests')
-    
+    """Reject a membership request (staff or admin). The applicant gets an SMS."""
+    if not (request.user.is_staff_member or request.user.is_admin):
+        messages.error(request, 'Only staff or admins can reject membership requests.')
+        return redirect('core:home')
+
     membership_request = get_object_or_404(MembershipRequest, id=request_id)
-    
-    if membership_request.status != 'pending':
-        messages.warning(request, 'This request has already been processed.')
+    try:
+        reject_request(membership_request, request.user, request.POST.get('reason', '').strip())
+    except ValueError as exc:
+        messages.warning(request, str(exc))
         return redirect('billing:membership_requests')
-    
-    membership_request.status = 'rejected'
-    membership_request.processed_by = request.user
-    membership_request.processed_date = timezone.now()
-    membership_request.save()
-    
-    messages.success(request, 'Membership request has been rejected.')
+
+    messages.success(request, 'Membership request rejected. The applicant was sent an SMS.')
     return redirect('billing:membership_requests')
 
 
@@ -595,6 +565,7 @@ def edit_water_update(request, update_id):
 
 
 @login_required
+@require_POST
 def delete_water_update(request, update_id):
     """Delete a water update"""
     if not request.user.is_staff_member:

@@ -6,8 +6,18 @@
   <p><strong>Purok:</strong> {{ customer.purok_number }}</p>
   <p><strong>Status:</strong> {% if customer.is_suspended %}Suspended{% else %}Active{% endif %}</p>
   <div class="mb-2">
-    <a class="btn btn-outline-danger btn-sm" href="/billing/staff/customers/{{ customer.id }}/suspend/">Suspend</a>
-    <a class="btn btn-outline-success btn-sm" href="/billing/staff/customers/{{ customer.id }}/reinstate/">Reinstate</a>
+    {% if customer.is_suspended %}
+    <form method="post" action="{% url 'billing:reinstate_customer' customer.id %}" class="d-inline">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-success btn-sm">Reinstate</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'billing:suspend_customer' customer.id %}" class="d-inline"
+          onsubmit="return confirm('Suspend {{ customer.get_full_name|escapejs }}?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm">Suspend</button>
+    </form>
+    {% endif %}
   </div>
   <h5 class="mt-3">Bills</h5>
   <ul class="list-group list-group-flush">

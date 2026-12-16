@@ -12,7 +12,11 @@
       </div>
       <div>
         <a class="btn btn-sm btn-secondary" href="/billing/staff/water-updates/{{ u.id }}/edit/">Edit</a>
-        <a class="btn btn-sm btn-outline-danger" href="/billing/staff/water-updates/{{ u.id }}/delete/">Delete</a>
+        <form method="post" action="{% url 'billing:delete_water_update' u.id %}" class="d-inline"
+              onsubmit="return confirm('Delete this update?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
       </div>
     </li>
   {% empty %}

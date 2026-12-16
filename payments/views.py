@@ -23,6 +23,7 @@ from .forms import (OnlinePaymentForm, WalkInPaymentForm, PaymentVerificationFor
                    PaymentProofForm, PaymentVerificationActionForm, PaymentAuditFilterForm)
 from .gcash_service import GCashService
 from .utils import log_payment_action, get_client_ip
+from .services import complete_payment_from_proof
 from .receipt import generate_pdf_receipt, generate_html_receipt, send_receipt_email
 from django.conf import settings
 from accounts.models import User
@@ -424,37 +425,14 @@ def verify_payment_proof(request, proof_id):
                     admin_override=False
                 )
                 
-                # If verified, update bill payment status
+                # If verified, record a completed payment for the remaining balance.
+                # Saving the payment recalculates the bill's amount_paid.
                 if action == 'verified':
-                    bill = proof.bill
-                    bill.amount_paid = bill.total_amount
-                    bill.payment_status = 'paid'
-                    bill.save()
-                    
-                    # Ensure a completed Payment record exists for history, receipts, and reporting
-                    payment = Payment.objects.filter(bill=bill, customer=bill.customer).order_by('-created_at').first()
-                    if payment and payment.payment_status in ['pending', 'processing', 'pending_verification']:
-                        payment.payment_status = 'completed'
-                        payment.amount = bill.total_amount
-                        payment.payment_method = 'gcash'
-                        payment.reference_number = proof.reference_number
-                        payment.verified_by = request.user
-                        payment.verified_at = timezone.now()
-                        payment.notes = f"Verified from payment proof #{proof.id}. Reason: {reason}"
-                        payment.save()
-                    elif not payment or payment.payment_status != 'completed':
-                        payment = Payment.objects.create(
-                            bill=bill,
-                            customer=bill.customer,
-                            amount=bill.total_amount,
-                            payment_method='gcash',
-                            payment_status='completed',
-                            reference_number=proof.reference_number,
-                            verified_by=request.user,
-                            verified_at=timezone.now(),
-                            notes=f"Created & verified from payment proof #{proof.id}. Reason: {reason}"
-                        )
-                    
+                    payment = complete_payment_from_proof(
+                        proof, request.user,
+                        notes=f"Verified from payment proof #{proof.id}. Reason: {reason}")
+                    bill = payment.bill
+
                     # Log the action
                     log_payment_action(
                         payment=payment,
@@ -567,37 +545,13 @@ def admin_override_proof(request, proof_id):
             admin_override=True
         )
         
-        # If verified, update bill payment status
+        # If verified, record a completed payment (recalculates the bill)
         if action == 'verified':
-            bill = proof.bill
-            bill.amount_paid = bill.total_amount
-            bill.payment_status = 'paid'
-            bill.save()
-            
-            # Ensure completed Payment record exists
-            payment = Payment.objects.filter(bill=bill, customer=bill.customer).order_by('-created_at').first()
-            if payment and payment.payment_status in ['pending', 'processing', 'pending_verification']:
-                payment.payment_status = 'completed'
-                payment.amount = bill.total_amount
-                payment.payment_method = 'gcash'
-                payment.reference_number = proof.reference_number
-                payment.verified_by = request.user
-                payment.verified_at = timezone.now()
-                payment.notes = f"Admin override verified from payment proof #{proof.id}. Reason: {reason}"
-                payment.save()
-            elif not payment or payment.payment_status != 'completed':
-                payment = Payment.objects.create(
-                    bill=bill,
-                    customer=bill.customer,
-                    amount=bill.total_amount,
-                    payment_method='gcash',
-                    payment_status='completed',
-                    reference_number=proof.reference_number,
-                    verified_by=request.user,
-                    verified_at=timezone.now(),
-                    notes=f"Admin override created & verified from payment proof #{proof.id}. Reason: {reason}"
-                )
-            
+            payment = complete_payment_from_proof(
+                proof, request.user,
+                notes=f"Admin override verified from payment proof #{proof.id}. Reason: {reason}")
+            bill = payment.bill
+
             log_payment_action(
                 payment=payment,
                 action='payment_verified',
@@ -612,15 +566,15 @@ def admin_override_proof(request, proof_id):
                 }
             )
         else:
-            # If rejected, ensure bill is not marked as paid
+            # If rejected, fail the payment that came from this proof.
+            # Saving it recalculates the bill, so other payments still count.
             bill = proof.bill
-            if bill.payment_status == 'paid':
-                bill.payment_status = 'unpaid'
-                bill.amount_paid = 0
-                bill.save()
-            
-            # Mark associated payment as failed if exists
-            payment = Payment.objects.filter(bill=bill, customer=bill.customer).order_by('-created_at').first()
+            payment = Payment.objects.filter(bill=bill, reference_number=proof.reference_number).first()
+            if payment is None:
+                payment = Payment.objects.filter(
+                    bill=bill,
+                    payment_status__in=['pending', 'processing', 'pending_verification'],
+                ).order_by('-created_at').first()
             if payment and payment.payment_status in ['completed', 'pending', 'processing', 'pending_verification']:
                 payment.payment_status = 'failed'
                 payment.notes = f"Payment marked as failed due to admin override rejected proof #{proof.id}. Reason: {reason}"
@@ -723,19 +677,13 @@ def verify_payment(request, payment_id):
     payment = get_object_or_404(Payment, id=payment_id)
     
     if request.method == 'POST':
+        old_status = payment.payment_status  # read before the form changes the instance
         form = PaymentVerificationForm(request.POST, instance=payment)
         if form.is_valid():
-            old_status = payment.payment_status
             payment = form.save(commit=False)
             payment.processed_by = request.user
             payment.processed_date = timezone.now()
-            
-            # If verifying as completed, update bill
-            if payment.payment_status == 'completed' and old_status != 'completed':
-                payment.bill.amount_paid += payment.amount
-                payment.bill.save()
-            
-            payment.save()
+            payment.save()  # recalculates the bill's amount_paid
             
             # Create payment history
             PaymentHistory.objects.create(
@@ -976,11 +924,11 @@ def approve_refund(request, payment_id):
     
     if not payment.refund_requested:
         messages.error(request, 'No refund request found for this payment.')
-        return redirect('payments:admin_payment_dashboard')
+        return redirect('payments:admin_dashboard')
     
     if payment.refund_approved:
         messages.info(request, 'Refund already approved.')
-        return redirect('payments:admin_payment_dashboard')
+        return redirect('payments:admin_dashboard')
     
     if request.method == 'POST':
         # Process refund via GCash API if it's a GCash payment
@@ -994,13 +942,7 @@ def approve_refund(request, payment_id):
                 payment.refund_approved_at = timezone.now()
                 payment.refund_transaction_id = result.get('refund_transaction_id', '')
                 payment.payment_status = 'refunded'
-                payment.save()
-
-                if payment.bill:
-                    bill = payment.bill
-                    refunded_sum = Decimal(str(payment.refund_amount or payment.amount))
-                    bill.amount_paid = max(Decimal('0.00'), Decimal(str(bill.amount_paid or 0)) - refunded_sum)
-                    bill.save()
+                payment.save()  # recalculates the bill's amount_paid
                 
                 PaymentHistory.objects.create(
                     payment=payment,
@@ -1025,13 +967,7 @@ def approve_refund(request, payment_id):
             payment.refund_approved_by = request.user
             payment.refund_approved_at = timezone.now()
             payment.payment_status = 'refunded'
-            payment.save()
-
-            if payment.bill:
-                bill = payment.bill
-                refunded_sum = Decimal(str(payment.refund_amount or payment.amount))
-                bill.amount_paid = max(Decimal('0.00'), Decimal(str(bill.amount_paid or 0)) - refunded_sum)
-                bill.save()
+            payment.save()  # recalculates the bill's amount_paid
             
             PaymentHistory.objects.create(
                 payment=payment,
@@ -1043,7 +979,7 @@ def approve_refund(request, payment_id):
             log_payment_action(payment, 'refund_approved', request.user, request)
             messages.success(request, 'Refund approved.')
         
-        return redirect('payments:admin_payment_dashboard')
+        return redirect('payments:admin_dashboard')
     
     return render(request, 'payments/admin_approve_refund.html', {'payment': payment})
 
@@ -1075,7 +1011,7 @@ def reject_refund(request, payment_id):
         log_payment_action(payment, 'refund_rejected', request.user, request, {'reason': reason})
         
         messages.success(request, 'Refund request rejected.')
-        return redirect('payments:admin_payment_dashboard')
+        return redirect('payments:admin_dashboard')
     
     return render(request, 'payments/admin_reject_refund.html', {'payment': payment})
 
@@ -1177,11 +1113,6 @@ def gcash_webhook(request):
                 payment.transaction_id = transaction_id or payment.transaction_id
                 payment.processed_date = timezone.now()
                 
-                # Update bill
-                if old_status != 'completed':
-                    payment.bill.amount_paid += payment.amount
-                    payment.bill.save()
-                
                 # Send receipt
                 if not payment.receipt_sent:
                     send_receipt_email(payment)
@@ -1247,11 +1178,7 @@ def record_walk_in_payment(request, bill_id):
             payment.payment_status = 'completed'
             payment.processed_by = request.user
             payment.processed_date = timezone.now()
-            payment.save()
-            
-            # Update bill
-            bill.amount_paid += payment.amount
-            bill.save()
+            payment.save()  # recalculates the bill's amount_paid
             
             # Create payment history
             PaymentHistory.objects.create(
@@ -1298,7 +1225,7 @@ def staff_walk_in_create(request):
         )[:20]
 
         for u in users:
-            unpaid = Bill.objects.filter(customer=u, payment_status__in=['unpaid', 'partially_paid']).order_by('due_date')
+            unpaid = Bill.objects.filter(customer=u, balance__gt=0).order_by('due_date')
             if unpaid.exists():
                 results.append({'customer': u, 'unpaid_bills': unpaid})
 
@@ -1369,11 +1296,6 @@ def check_payment_status(request, payment_id):
                         payment.payment_status = 'completed'
                         payment.transaction_id = payment.transaction_id or data.get('transaction_id', '')
                         payment.processed_date = timezone.now()
-                        
-                        # Update bill if not already updated
-                        if old_status not in ['completed', 'success']:
-                            payment.bill.amount_paid += payment.amount
-                            payment.bill.save()
                         
                         # Send receipt if not sent
                         if not payment.receipt_sent:

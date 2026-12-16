@@ -175,19 +175,16 @@ class Command(BaseCommand):
                     minimum_charge=minimum_charge,
                     water_charge=water_charge,
                     total_amount=water_charge,
-                    amount_paid=water_charge if random.choice([True, True, False]) else water_charge * Decimal('0.5'),
-                    balance=Decimal('0.00') if random.choice([True, True, False]) else water_charge * Decimal('0.5'),
-                    payment_status='paid' if random.choice([True, True, False]) else 'unpaid',
+                    amount_paid=Decimal('0.00'),  # payments below set the real amount
                     created_by=admin,
-                    is_overdue=random.choice([True, False, False])
                 )
                 
-                # Create payment if paid
-                if bill.payment_status == 'paid':
+                # About two in three bills get paid; saving the payment updates the bill
+                if random.choice([True, True, False]):
                     payment = Payment.objects.create(
                         bill=bill,
                         customer=demo_customer,
-                        amount=bill.amount_paid,
+                        amount=bill.total_amount,
                         payment_method=random.choice(['gcash', 'walk_in', 'bank_transfer']),
                         payment_status='completed',
                         reference_number=f'REF-{demo_customer.id:04d}-{bill.id:04d}-{random.randint(1000, 9999)}',
@@ -392,14 +389,7 @@ class Command(BaseCommand):
                                 'transaction_id': proof.transaction_id
                             }
                         )
-                    
-                    # Update bill status based on payment
-                    if payment_status == 'completed':
-                        bill.payment_status = 'paid'
-                        bill.amount_paid = bill.total_amount
-                        bill.balance = Decimal('0.00')
-                        bill.save()
-                        self.stdout.write(self.style.SUCCESS(f'Marked bill as paid for {customer.username}'))
+                    # Saving the payment already updated the bill's paid amount and status
                 else:
                     self.stdout.write(self.style.NOTICE(f'Bill already exists for {customer.username} - {billing_month.strftime("%B %Y")}'))
         

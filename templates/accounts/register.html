@@ -222,7 +222,7 @@
               <div class="form-check p-3 bg-light rounded">
                 {{ form.agree_terms }}
                 <label class="form-check-label ms-2">
-                  I agree to the <a href="#" class="text-primary fw-semibold text-decoration-none">Terms of Service</a> and <a href="#" class="text-primary fw-semibold text-decoration-none">Privacy Policy</a>
+                  I have read the <a href="{% url 'core:privacy' %}" target="_blank" class="text-primary fw-semibold">Privacy Notice</a> and agree that AWAS may use my personal data for water billing and service
                 </label>
                 {% if form.agree_terms.errors %}
                 <div class="text-danger small mt-2">{{ form.agree_terms.errors|striptags }}</div>
