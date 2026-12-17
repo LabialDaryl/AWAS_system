@@ -3,7 +3,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-from notifications.models import Notification
+from core.models import Notification
 
 from core.sms import normalize_ph_mobile
 from .models import MembershipRequest

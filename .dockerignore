@@ -1,0 +1,15 @@
+.git
+.github
+venv
+env
+.env
+*.pyc
+__pycache__
+media
+staticfiles
+backups
+*.dump
+db.sqlite3
+docs
+.vscode
+.idea

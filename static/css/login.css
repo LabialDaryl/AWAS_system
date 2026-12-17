@@ -2,7 +2,7 @@
 .login-page {
   min-height: 100vh;
   background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), 
-              url('../images/water-bg.jpg') no-repeat center center fixed;
+              url('../images/customer_login_bg.jpg') no-repeat center center fixed;
   background-size: cover;
   display: flex;
   align-items: center;

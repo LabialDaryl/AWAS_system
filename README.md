@@ -11,7 +11,7 @@ A comprehensive Django-based web application for managing water billing, payment
 
 ### Customer Dashboard (Registered Members)
 - View monthly water bills and consumption
-- Make online payments (GCash, PayPal, PayMaya)
+- Pay bills by GCash (QR + proof upload) or at the office
 - View payment history
 - Manage profile
 - Search other registered users
@@ -33,10 +33,10 @@ A comprehensive Django-based web application for managing water billing, payment
 
 ## Technology Stack
 
-- **Backend**: Python 3.x, Django 4.x
+- **Backend**: Python 3.12, Django 5.2 LTS
 - **Frontend**: HTML5, CSS3, Bootstrap 5
 - **Database**: SQLite
-- **Payment Integration**: GCash, PayPal, PayMaya APIs
+- **Payment Integration**: GCash
 
 ## Project Structure
 
@@ -49,7 +49,7 @@ awas/
 ├── .gitignore
 ├── awas_project/          # Main project settings
 │   ├── __init__.py
-│   ├── settings.py
+│   ├── settings/          # base.py (shared), dev.py (your PC), prod.py (servers)
 │   ├── urls.py
 │   ├── wsgi.py
 │   └── asgi.py
@@ -198,7 +198,7 @@ python manage.py runserver
 ## Configuration
 
 ### Purok Numbers
-The system supports 8 puroks (1-8). Configure in `settings.py`:
+The system supports 8 puroks (1-8). Configure in `awas_project/settings/base.py`:
 ```python
 PUROK_CHOICES = [(i, f'Purok {i}') for i in range(1, 9)]
 ```

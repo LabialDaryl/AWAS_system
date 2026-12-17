@@ -2,70 +2,31 @@ from datetime import timedelta, datetime, time
 from django.utils import timezone
 from django.conf import settings
 from django.urls import reverse
-from notifications.models import Notification
+from .models import Notification
 from billing.models import Bill, WaterUpdate
 from accounts.models import MembershipRequest
 
 
 def notifications(request):
-    """Provide notification count and a small list of items for the navbar.
-    
-    Uses the django-notifications-hq package to store and manage notifications.
-    """
+    """Provide the unread count and a short list of items for the navbar bell."""
     if not request.user.is_authenticated:
         return {
             'notification_count': 0,
             'notification_items': []
         }
 
-    # Get unread notifications for the current user from the database
-    unread_qs = Notification.objects.filter(
-        recipient=request.user,
-        unread=True
-    ).select_related('actor_content_type', 'target_content_type').order_by('-timestamp')[:10]
+    unread = Notification.objects.filter(recipient=request.user, unread=True)
+    unread_count = unread.count()
 
-    notification_items = []
-    for n in unread_qs:
-        # Determine the appropriate icon based on the verb
-        icon_map = {
-            'commented': 'fa-comment',
-            'mentioned': 'fa-at',
-            'followed': 'fa-user-plus',
-            'liked': 'fa-heart',
-            'shared': 'fa-retweet',
-            'bill': 'fa-file-invoice-dollar',
-            'due_soon': 'fa-hourglass-half',
-            'update': 'fa-bullhorn',
-            'membership': 'fa-user-plus',
-        }
-        
-        # Default icon if verb not in map
-        icon = f"fas {icon_map.get(n.verb, 'fa-bell')}"
-        
-        # Get the target URL if available
-        url = '#'
-        try:
-            # Try to get the target object if it exists
-            target = n.target
-            if hasattr(target, 'get_absolute_url'):
-                url = target.get_absolute_url()
-        except:
-            pass
-        
-        # Create a human-readable description if none exists
-        description = n.description or n.verb
-        if not description and hasattr(n, 'data') and isinstance(n.data, dict):
-            description = n.data.get('message', 'New notification')
-        
-        notification_items.append({
-            'id': str(n.id),
-            'text': description or 'New notification',
-            'url': url,
-            'icon': icon,
-            'unread': n.unread,
-            'timestamp': n.timestamp,
-            'type': n.verb.split('.')[-1] if n.verb else 'notification',
-        })
+    notification_items = [{
+        'id': str(n.id),
+        'text': n.description or n.verb or 'New notification',
+        'url': n.url or reverse('core:notifications'),
+        'icon': 'fas fa-bell',
+        'unread': n.unread,
+        'timestamp': n.timestamp,
+        'type': 'notification',
+    } for n in unread.order_by('-timestamp')[:10]]
 
     # Add system notifications (bills, water updates, etc.).
     # These are informational and should not affect the unread badge count.
@@ -83,9 +44,7 @@ def notifications(request):
 
     notification_items.sort(key=get_sort_key, reverse=True)
     
-    # Badge count reflects only persistent unread notifications from the database
-    unread_count = unread_qs.count()
-
+    # Badge count reflects only stored unread notifications
     return {
         'notification_count': unread_count,
         'notification_items': notification_items[:8],  # Limit to 8 items for the dropdown

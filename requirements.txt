@@ -1,18 +1,26 @@
-Django==4.2.7
+# Web framework (5.2 LTS: security fixes until April 2028)
+Django==5.2.20
 django-jazzmin==3.0.1
 whitenoise==6.12.0
-psycopg2-binary==2.9.9
+django-crispy-forms==2.7
+crispy-bootstrap5==2026.9
+django-widget-tweaks==1.6.0
+
+# Database and configuration
+psycopg2-binary==2.9.13
+dj-database-url==3.1.2
 python-decouple==3.8
-Pillow==10.1.0
-django-crispy-forms==2.3
-crispy-bootstrap5==2024.10
-django-widget-tweaks==1.5.0
-requests==2.31.0
-python-dateutil==2.8.2
-pytz==2023.3
-reportlab==4.0.7
-openpyxl==3.1.2
-django-filter==23.5
-django-notifications-hq==1.8.3
-jsonfield==3.1.0
-cryptography==41.0.7
+
+# Files, receipts and spreadsheets
+pillow==13.0.0
+reportlab==4.5.1
+openpyxl==3.1.5
+django-storages==1.14.6
+boto3==1.45.2
+
+# Outside services (SMS, GCash) and monitoring
+requests==2.34.2
+sentry-sdk==3.1.0
+
+# Production web server (Linux; not used on Windows development)
+gunicorn==27.0.1

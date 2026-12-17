@@ -139,12 +139,21 @@ python manage.py collectstatic --noinput
 
 ---
 
-## 10. Celery & Redis (Background Tasks)
+## 10. Daily Data Check
 
 ```powershell
-# Start Celery worker (requires Redis server running)
-celery -A awas_project worker --loglevel=info
+# Report problems between bills, payments and statuses (changes nothing)
+python manage.py check_billing_data
 
-# Start Celery Beat scheduler
-celery -A awas_project beat --loglevel=info
+# Fix the safe problems; run once a day so bills turn overdue on time
+python manage.py check_billing_data --fix
 ```
+
+## 11. Database Backup
+
+```powershell
+# Back up (the backups folder is ignored by git; backups contain personal data)
+& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -Fc -h localhost -U postgres -f backups\awas_backup.dump awas_db
+```
+
+Restore tests, Docker and server deployment: see docs/DEPLOYMENT.md.

@@ -125,6 +125,14 @@ class Payment(models.Model):
     
     class Meta:
         ordering = ['-payment_date']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gte=0), name='payment_amount_not_negative'),
+            models.CheckConstraint(
+                condition=models.Q(refund_amount__isnull=True)
+                | (models.Q(refund_amount__gte=0) & models.Q(refund_amount__lte=models.F('amount'))),
+                name='payment_refund_within_amount'),
+        ]
+        indexes = [models.Index(fields=['bill', 'payment_status'], name='payment_bill_status_idx')]
     
     def __str__(self):
         return f"Payment {self.reference_number} - {self.customer.get_full_name()}"

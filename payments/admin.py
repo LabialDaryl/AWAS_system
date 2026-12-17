@@ -16,7 +16,7 @@ class PaymentAdmin(admin.ModelAdmin):
     list_filter = ['payment_status', 'payment_method', 'payment_date', 'is_flagged', 'is_disputed']
     search_fields = ['reference_number', 'customer__username', 'customer__first_name', 
                      'customer__last_name', 'gateway_transaction_id', 'transaction_id']
-    readonly_fields = ['payment_id', 'reference_number', 'created_at', 'updated_at']
+    readonly_fields = ['payment_id', 'reference_number', 'payment_date', 'created_at', 'updated_at']
     inlines = [PaymentHistoryInline]
     
     fieldsets = (

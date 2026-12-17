@@ -108,7 +108,7 @@
                 
                 {% if notification_items %}
                   <div class="notification-actions d-flex justify-content-between align-items-center">
-                    <a href="{% url 'notifications:all' %}" class="small text-muted">View all notifications</a>
+                    <a href="{% url 'core:notifications' %}" class="small text-muted">View all notifications</a>
                     <span class="text-muted small"><span id="notif-unread-count">{{ notification_count }}</span> unread</span>
                   </div>
                 {% endif %}

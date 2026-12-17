@@ -1,0 +1,36 @@
+# Run the whole system locally the way it runs on a server:
+#   docker compose up --build      then open http://localhost:8000
+# Uses its own database (not your Windows PostgreSQL).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: awas
+      POSTGRES_USER: awas
+      POSTGRES_PASSWORD: awas-local-only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U awas -d awas"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_ENV: production
+      SECRET_KEY: local-docker-only-change-me
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgres://awas:awas-local-only@db:5432/awas
+      SECURE_SSL_REDIRECT: "False"   # no HTTPS on localhost
+    volumes:
+      - media:/app/media
+
+volumes:
+  pgdata:
+  media:

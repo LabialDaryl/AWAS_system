@@ -3,6 +3,14 @@ from .models import Bill, WaterUpdate
 from accounts.models import User
 
 
+def check_bill_dates(form, billing_month, due_date, disconnection_date):
+    """Due date must not be before the billing month; disconnection not before the due date."""
+    if billing_month and due_date and due_date < billing_month:
+        form.add_error('due_date', 'The due date cannot be before the billing month.')
+    if due_date and disconnection_date and disconnection_date < due_date:
+        form.add_error('disconnection_date', 'The disconnection date cannot be before the due date.')
+
+
 class BillCreateForm(forms.ModelForm):
     """Form for staff to create monthly bills"""
     
@@ -24,7 +32,8 @@ class BillCreateForm(forms.ModelForm):
         qs = User.objects.filter(
             user_type='customer',
             is_active=True,
-            is_suspended=False
+            is_suspended=False,
+            is_membership_approved=True,  # members waiting for approval can't be billed yet
         )
         if purok:
             qs = qs.filter(purok_number=purok)
@@ -45,6 +54,8 @@ class BillCreateForm(forms.ModelForm):
         pres = cleaned_data.get('present_reading')
         if prev is not None and pres is not None and pres < prev:
             self.add_error('present_reading', 'Present reading cannot be less than previous reading.')
+        check_bill_dates(self, cleaned_data.get('billing_month'), cleaned_data.get('due_date'),
+                         cleaned_data.get('disconnection_date'))
         return cleaned_data
 
 
@@ -65,6 +76,8 @@ class BillUpdateForm(forms.ModelForm):
         if pres is not None and getattr(self, 'instance', None) and self.instance.previous_reading is not None:
             if pres < self.instance.previous_reading:
                 self.add_error('present_reading', f'Present reading cannot be less than previous reading ({self.instance.previous_reading}).')
+        check_bill_dates(self, self.instance.billing_month, cleaned_data.get('due_date'),
+                         cleaned_data.get('disconnection_date'))
         return cleaned_data
 
 

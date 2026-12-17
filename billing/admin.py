@@ -8,7 +8,7 @@ class BillAdmin(admin.ModelAdmin):
                     'amount_paid', 'balance', 'payment_status', 'due_date']
     list_filter = ['payment_status', 'billing_month', 'is_overdue']
     search_fields = ['customer__username', 'customer__first_name', 'customer__last_name']
-    readonly_fields = ['water_consumption', 'water_charge', 'total_amount', 'balance', 
+    readonly_fields = ['water_consumption', 'water_charge', 'total_amount', 'amount_paid', 'balance', 'payment_status', 'is_overdue',
                        'created_at', 'updated_at']
     date_hierarchy = 'billing_month'
     

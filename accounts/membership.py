@@ -11,16 +11,14 @@ The applicant is told by SMS when the request is approved or rejected.
 """
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 
+from core.models import notify
 from core.sms import send_sms
 from .models import MembershipRequest, User
 
-try:
-    from notifications.signals import notify
-except Exception:  # pragma: no cover - package missing
-    notify = None
 
 
 def reviewers():
@@ -31,14 +29,13 @@ def reviewers():
 
 def notify_reviewers_of_request(membership_request):
     people = list(reviewers())
-    if notify and people:
-        notify.send(
-            membership_request,
-            recipient=people,
-            verb='New member waiting for approval',
-            description=(f'{membership_request.full_name} (Purok {membership_request.purok_number}) '
-                         f'signed up. Review it under Membership Requests.'),
-        )
+    notify(
+        people,
+        verb='New member waiting for approval',
+        description=(f'{membership_request.full_name} (Purok {membership_request.purok_number}) '
+                     f'signed up. Review it under Membership Requests.'),
+        url=reverse('billing:membership_requests'),
+    )
     # No names in the SMS: it travels through third parties.
     send_sms(
         [p.phone_number for p in people],
@@ -127,9 +124,9 @@ def approve_request(membership_request, approver):
     else:
         message = 'AWAS: Your account is approved. You can now sign in to AWAS.'
     send_sms(req.phone_number, message)
-    if notify:
-        notify.send(approver, recipient=user, verb='Your account was approved',
-                    description='Welcome to AWAS. You can now view your bills and pay online.')
+    notify(user, verb='Your account was approved',
+           description='Welcome to AWAS. You can now view your bills and pay online.',
+           url=reverse('billing:customer_dashboard'))
     return user, created
 
 

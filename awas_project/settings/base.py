@@ -1,5 +1,6 @@
 """
-Django settings for awas_project project.
+Settings shared by every environment. dev.py and prod.py import this file and
+add what differs (DEBUG, SECRET_KEY, security headers, file storage).
 """
 
 from pathlib import Path
@@ -7,17 +8,7 @@ from decouple import config, Csv
 import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
-
-# SECURITY WARNING: keep the secret key used in production secret!
-_INSECURE_DEV_KEY = 'django-insecure-change-this-in-production'
-SECRET_KEY = config('SECRET_KEY', default=_INSECURE_DEV_KEY)
-if not DEBUG and SECRET_KEY == _INSECURE_DEV_KEY:
-    from django.core.exceptions import ImproperlyConfigured
-    raise ImproperlyConfigured('Set SECRET_KEY in the environment when DEBUG is False.')
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
 
@@ -35,7 +26,6 @@ INSTALLED_APPS = [
     'crispy_forms',
     'crispy_bootstrap5',
     'widget_tweaks',
-    'django_filters',
     
     # Local apps
     'accounts.apps.AccountsConfig',
@@ -44,8 +34,6 @@ INSTALLED_APPS = [
     'complaints.apps.ComplaintsConfig',
     'core.apps.CoreConfig',
     
-    # Notifications
-    'notifications',
 ]
 
 MIDDLEWARE = [
@@ -82,10 +70,15 @@ TEMPLATES = [
 WSGI_APPLICATION = 'awas_project.wsgi.application'
 
 # Database
-# Supports PostgreSQL (default) or SQLite via DB_ENGINE in .env
+# DATABASE_URL (used by hosting providers) wins; otherwise DB_ENGINE picks
+# PostgreSQL (default) or SQLite, with DB_* values from .env.
+DATABASE_URL = config('DATABASE_URL', default='')
 DB_ENGINE = config('DB_ENGINE', default='postgresql')
 
-if DB_ENGINE == 'sqlite3':
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600, conn_health_checks=True)}
+elif DB_ENGINE == 'sqlite3':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -98,7 +91,7 @@ else:
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': config('DB_NAME', default='awas_db'),
             'USER': config('DB_USER', default='postgres'),
-            'PASSWORD': config('DB_PASSWORD', default='root'),
+            'PASSWORD': config('DB_PASSWORD', default=''),
             'HOST': config('DB_HOST', default='localhost'),
             'PORT': config('DB_PORT', default='5432'),
         }
@@ -134,10 +127,10 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-if DEBUG:
-    STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
-else:
-    STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -158,12 +151,17 @@ LOGOUT_REDIRECT_URL = 'core:landing'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = config('SESSION_COOKIE_AGE', default=43200, cast=int)  # 12 hours
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
 
-if not DEBUG:
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
-    CSRF_COOKIE_SAMESITE = 'Lax'
+# Logging: everything at INFO and above goes to the console (hosting logs pick it up)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': config('LOG_LEVEL', default='INFO')},
+    'loggers': {'django.db.backends': {'level': 'WARNING'}},
+}
 
 
 # Email Configuration
@@ -180,14 +178,6 @@ GCASH_API_SECRET = config('GCASH_API_SECRET', default='')
 GCASH_MERCHANT_ID = config('GCASH_MERCHANT_ID', default='')
 GCASH_SANDBOX = config('GCASH_SANDBOX', default=True, cast=bool)
 
-PAYPAL_CLIENT_ID = config('PAYPAL_CLIENT_ID', default='')
-PAYPAL_CLIENT_SECRET = config('PAYPAL_CLIENT_SECRET', default='')
-PAYPAL_MODE = config('PAYPAL_MODE', default='sandbox')
-
-PAYMAYA_PUBLIC_KEY = config('PAYMAYA_PUBLIC_KEY', default='')
-PAYMAYA_SECRET_KEY = config('PAYMAYA_SECRET_KEY', default='')
-PAYMAYA_ENVIRONMENT = config('PAYMAYA_ENVIRONMENT', default='sandbox')
-
 # Water Billing Settings
 PUROK_CHOICES = [(i, f'Purok {i}') for i in range(1, 9)]
 CONNECTION_TYPE_CHOICES = [
@@ -198,13 +188,6 @@ CONNECTION_TYPE_CHOICES = [
 MINIMUM_CUBIC_METERS = config('MINIMUM_CUBIC_METERS', default=10, cast=int)
 RATE_PER_CUBIC_METER = config('RATE_PER_CUBIC_METER', default=15.00, cast=float)
 MINIMUM_CHARGE = config('MINIMUM_CHARGE', default=150.00, cast=float)
-LATE_PAYMENT_PENALTY = config('LATE_PAYMENT_PENALTY', default=50.00, cast=float)
-RECONNECTION_FEE = config('RECONNECTION_FEE', default=500.00, cast=float)
-
-# Notifications settings
-NOTIFICATIONS_USE_JSONFIELD = False  # We're using jsonfield instead of django-jsonfield
-NOTIFICATIONS_SOFT_DELETE = True
-NOTIFICATIONS_USE_ICONS = True
 
 # SMS (Semaphore). Leave SMS_PROVIDER=console to only log messages.
 SMS_PROVIDER = config('SMS_PROVIDER', default='console')
@@ -245,8 +228,8 @@ JAZZMIN_SETTINGS = {
 
 # Jazzmin UI Tweaks (colors and layout)
 JAZZMIN_UI_TWEAKS = {
-    # Light theme baseline
-    "theme": "light",
+    # Light theme baseline ("light" is not a Jazzmin theme; it always fell back to "default")
+    "theme": "default",
 
     # Top bar (navbar) – light with info/blue tone
     "navbar": "navbar-white navbar-light",

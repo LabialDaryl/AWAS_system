@@ -74,7 +74,14 @@ class Bill(models.Model):
     
     class Meta:
         ordering = ['-billing_month']
-        unique_together = ['customer', 'billing_month']
+        constraints = [
+            models.UniqueConstraint(fields=['customer', 'billing_month'], name='bill_one_per_customer_month'),
+            models.CheckConstraint(condition=models.Q(amount_paid__gte=0), name='bill_amount_paid_not_negative'),
+            models.CheckConstraint(
+                condition=models.Q(previous_reading__gte=0) & models.Q(present_reading__gte=models.F('previous_reading')),
+                name='bill_readings_valid'),
+        ]
+        indexes = [models.Index(fields=['payment_status', 'due_date'], name='bill_status_due_idx')]
     
     def __str__(self):
         return f"{self.customer.get_full_name()} - {self.billing_month.strftime('%B %Y')}"

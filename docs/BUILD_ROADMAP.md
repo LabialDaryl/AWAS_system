@@ -8,6 +8,14 @@ This is the master plan. It puts the other documents in order:
 
 Durations assume 1–2 developers. Each phase ends with something working that a real person can use. Nothing waits until the very end to be shown.
 
+## Progress
+
+| Phase | Status |
+|---|---|
+| 0 Stabilise | ✅ Done (Dec 2026) |
+| 1 Foundation | ✅ Code done (Dec 2026). Waiting on: Render, Cloudflare R2 and Sentry accounts (see [DEPLOYMENT.md](DEPLOYMENT.md)) |
+| 2 Web redesign | Next |
+
 ---
 
 ## Strategy in one page
@@ -61,7 +69,7 @@ Phases 2–3 (web) and 4–5 (mobile) can run in parallel with two developers.
 - Split settings into `base` / `dev` / `prod`, with secrets only from environment variables and no insecure fallbacks.
 - **Dockerfile + GitHub Actions** (run tests on every push), **Sentry** for errors.
 - **Staging server** on Render, with managed PostgreSQL 16 and Cloudflare R2 for uploads.
-- Daily database backup, plus one test restore.
+- Daily database backup, plus one test restore (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 
 **Done when:** a push to `main` runs the tests, and staging deploys automatically and is reachable over HTTPS.
 
