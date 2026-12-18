@@ -18,7 +18,9 @@ COPY . .
 RUN DJANGO_ENV=production SECRET_KEY=build-only-not-secret ALLOWED_HOSTS=localhost \
     DB_ENGINE=sqlite3 python manage.py collectstatic --noinput
 
-RUN useradd --create-home awas && chown -R awas /app
+# The app runs as a normal user. The uploads folder must exist and belong to
+# that user before Docker mounts a volume on it, or uploads fail.
+RUN useradd --create-home awas && mkdir -p /app/media && chown -R awas /app
 USER awas
 
 EXPOSE 8000

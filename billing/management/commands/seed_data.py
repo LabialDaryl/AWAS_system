@@ -138,18 +138,6 @@ class Command(BaseCommand):
                 present_reading = readings[-1]['reading']
                 consumption = round(present_reading - previous_reading, 2)
                 
-                # Store daily readings in the database
-                for reading in readings:
-                    WaterUpdate.objects.create(
-                        customer=demo_customer,
-                        previous_reading=previous_reading if reading['date'] == start_date else 0,
-                        present_reading=reading['reading'],
-                        consumption=reading['consumption'],
-                        reading_date=reading['date'],
-                        recorded_by=admin,
-                        notes=f'Daily reading for {reading["date"].strftime("%Y-%m-%d")}'
-                    )
-                
                 # Calculate charges
                 minimum_cubic_meters = 10.0
                 rate_per_cubic_meter = 25.0
@@ -215,17 +203,6 @@ class Command(BaseCommand):
                             'reference': payment.reference_number
                         }
                     )
-                
-                # Create water update
-                WaterUpdate.objects.create(
-                    customer=demo_customer,
-                    previous_reading=previous_reading,
-                    present_reading=present_reading,
-                    consumption=consumption,
-                    reading_date=bill_date,
-                    recorded_by=admin,
-                    notes=f'Monthly reading for {bill_date.strftime("%B %Y")}'
-                )
                 
                 self.stdout.write(self.style.SUCCESS(f'Created bill and records for Juan Dela Cruz - {bill_date.strftime("%B %Y")}'))
 
