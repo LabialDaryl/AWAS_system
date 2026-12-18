@@ -1,0 +1,22 @@
+{% comment %}
+One form field in the AWAS style.
+  {% include 'components/field.html' with field=form.email %}
+Optional: label="..." hint="..." width="aw-w-10" password=True
+{% endcomment %}
+{% if field.field.widget.input_type == 'checkbox' %}
+<div class="aw-field{% if field.errors %} aw-field-error{% endif %}" style="max-width: 560px">
+  {% for e in field.errors %}<span class="aw-err-msg" id="{{ field.id_for_label }}_error">{{ e }}</span>{% endfor %}
+  <label class="aw-check" for="{{ field.id_for_label }}" style="font-weight:400">{{ field }}<span>{% if label %}{{ label }}{% else %}{{ field.label }}{% endif %}</span></label>
+</div>
+{% else %}
+<div class="aw-field {{ width }}{% if field.errors %} aw-field-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{% if label %}{{ label }}{% else %}{{ field.label }}{% endif %}{% if not field.field.required %} <span class="aw-hint">(optional)</span>{% endif %}</label>
+  {% if hint %}<span class="aw-hint" id="{{ field.id_for_label }}_hint">{{ hint }}</span>{% elif field.help_text %}<span class="aw-hint" id="{{ field.id_for_label }}_hint">{{ field.help_text|safe }}</span>{% endif %}
+  {% for e in field.errors %}<span class="aw-err-msg" id="{{ field.id_for_label }}_error">{{ e }}</span>{% endfor %}
+  {% if password %}
+    <div class="aw-pw">{{ field }}<button type="button" class="aw-btn aw-btn-secondary aw-btn-sm" data-aw-show-password="{{ field.id_for_label }}" aria-pressed="false" hidden>Show</button></div>
+  {% else %}
+    {{ field }}
+  {% endif %}
+</div>
+{% endif %}

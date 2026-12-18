@@ -3,6 +3,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
 from .models import Complaint, ComplaintComment
+from django.urls import reverse
+from core.models import notify
 from .forms import ComplaintForm, ComplaintResponseForm, ComplaintCommentForm
 
 
@@ -102,6 +104,9 @@ def respond_to_complaint(request, complaint_id):
             complaint.responded_by = request.user
             complaint.responded_at = timezone.now()
             complaint.save()
+            notify(complaint.customer, 'The water office replied to your request',
+                   f'"{complaint.subject}" is now {complaint.get_status_display().lower()}.',
+                   reverse('complaints:complaint_detail', args=[complaint.id]))
             messages.success(request, 'Response submitted successfully.')
             return redirect('complaints:staff_complaint_list')
     else:

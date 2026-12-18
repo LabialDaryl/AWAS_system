@@ -1,23 +1,47 @@
 {% extends 'customer/base_customer.html' %}
+{% block title %}{{ complaint.subject }}{% endblock %}
 {% block customer_content %}
-<h2>{{ complaint.subject }}</h2>
-<p><strong>Type:</strong> {{ complaint.get_type_display }} | <strong>Status:</strong> {{ complaint.get_status_display }}</p>
-<p>{{ complaint.description }}</p>
-<hr/>
-<h5>Comments</h5>
-<ul class="list-group mb-3">
-  {% for cm in complaint.comments.all %}
-    <li class="list-group-item">
-      <strong>{{ cm.user.get_full_name }}</strong> <small class="text-muted">{{ cm.created_at|date:'M d, Y H:i' }}</small>
-      <div>{{ cm.comment }}</div>
-    </li>
-  {% empty %}
-    <li class="list-group-item">No comments yet.</li>
-  {% endfor %}
-</ul>
-<form method="post" action="/complaints/{{ complaint.id }}/comment/">
-  {% csrf_token %}
-  {{ comment_form.comment }}
-  <button class="btn btn-primary mt-2" type="submit">Add Comment</button>
-</form>
+<a class="aw-back" href="{% if user.is_staff_member %}{% url 'billing:staff_complaints' %}{% else %}{% url 'complaints:complaint_list' %}{% endif %}">Back to requests</a>
+<div class="aw-page-head">
+  <h1>{{ complaint.subject }}</h1>
+  <p>{{ complaint.get_type_display }} · sent {{ complaint.created_at|date:'F j, Y g:i A' }}{% if user.is_staff_member %} · {{ complaint.customer.get_full_name }}{% endif %}</p>
+</div>
+<div class="aw-stack" style="max-width:760px">
+  <div>
+    {% if complaint.status == 'resolved' or complaint.status == 'closed' %}<span class="aw-tag aw-tag-paid">{{ complaint.get_status_display }}</span>
+    {% elif complaint.status == 'in_progress' %}<span class="aw-tag aw-tag-info">Being worked on</span>
+    {% else %}<span class="aw-tag aw-tag-due">Waiting for staff</span>{% endif %}
+  </div>
+  <section class="aw-panel">
+    <div class="aw-panel-head"><h2>What was reported</h2></div>
+    <div class="aw-panel-body">
+      <p>{{ complaint.description|linebreaksbr }}</p>
+      {% if complaint.attachment %}<p class="aw-body-sm"><a href="{{ complaint.attachment.url }}">Open the attached file</a></p>{% endif %}
+    </div>
+  </section>
+  {% if complaint.response %}
+  <div class="aw-callout aw-callout-ok"><b>Reply from the water office{% if complaint.responded_at %} · {{ complaint.responded_at|date:'F j' }}{% endif %}</b>{{ complaint.response|linebreaksbr }}</div>
+  {% endif %}
+
+  <section aria-labelledby="msgs-h">
+    <h2 id="msgs-h" class="aw-h3">Messages</h2>
+    {% with comments=complaint.comments.all %}
+    {% if comments %}
+    <ul class="ch-list">
+      {% for cm in comments %}
+      <li><b>{% if cm.user.is_staff_member %}Water office{% if user.is_staff_member %} ({{ cm.user.get_full_name }}){% endif %}{% else %}{{ cm.user.get_full_name }}{% endif %} <span class="aw-muted" style="font-weight:400">· {{ cm.created_at|date:'M j, g:i A' }}</span></b>{{ cm.comment|linebreaksbr }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="aw-body-sm">No messages yet.</p>{% endif %}
+    {% endwith %}
+  </section>
+
+  {% if complaint.status != 'closed' %}
+  <form method="post" action="{% url 'complaints:add_comment' complaint.id %}" class="aw-form">
+    {% csrf_token %}
+    {% include 'components/field.html' with field=comment_form.comment label='Add a message' %}
+    <div><button type="submit" class="aw-btn aw-btn-secondary" data-busy-text="Sending…">Send message</button></div>
+  </form>
+  {% endif %}
+</div>
 {% endblock %}

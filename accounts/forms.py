@@ -4,6 +4,18 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from .models import User, MembershipRequest
 
 
+def _plain_inputs(form, autocomplete):
+    """Labels say what to type, so drop placeholder text; help browsers autofill."""
+    for name, value in autocomplete.items():
+        if name in form.fields:
+            attrs = form.fields[name].widget.attrs
+            attrs.pop('placeholder', None)
+            attrs['autocomplete'] = value
+    for name in ('email', 'phone_number'):
+        if name in form.fields:
+            form.fields[name].widget.input_type = 'email' if name == 'email' else 'tel'
+
+
 class MembershipRequestForm(forms.ModelForm):
     """Form for water connection membership requests"""
     
@@ -50,11 +62,15 @@ class MembershipRequestForm(forms.ModelForm):
                 })
         
         # Specific placeholders and attributes
-        self.fields['first_name'].widget.attrs.update({'placeholder': 'First Name'})
-        self.fields['last_name'].widget.attrs.update({'placeholder': 'Last Name'})
-        self.fields['email'].widget.attrs.update({'placeholder': 'your@email.com', 'type': 'email'})
-        self.fields['phone_number'].widget.attrs.update({'placeholder': '09XXXXXXXXX', 'type': 'tel'})
-        
+        _plain_inputs(self, {
+            'first_name': 'given-name', 'last_name': 'family-name', 'email': 'email',
+            'phone_number': 'tel', 'specific_address': 'street-address',
+        })
+        self.fields['phone_number'].label = 'Mobile number'
+        self.fields['phone_number'].help_text = 'We text you when your request is approved. For example, 0917 123 4567'
+        self.fields['purok_number'].label = 'Purok'
+        self.fields['specific_address'].label = 'House number and street, or landmark'
+
         # Set choices for select fields
         self.fields['purok_number'].choices = [('', 'Select Purok')] + list(settings.PUROK_CHOICES)
         self.fields['connection_type'].choices = [('', 'Select Connection Type')] + list(settings.CONNECTION_TYPE_CHOICES)
@@ -124,15 +140,23 @@ class CustomerSelfRegistrationForm(UserCreationForm):
                 })
         
         # Specific placeholders and attributes
-        self.fields['first_name'].widget.attrs.update({'placeholder': 'First Name'})
-        self.fields['middle_initial'].widget.attrs.update({'placeholder': 'M', 'maxlength': '1'})
-        self.fields['last_name'].widget.attrs.update({'placeholder': 'Last Name'})
-        self.fields['username'].widget.attrs.update({'placeholder': 'Choose a username'})
-        self.fields['email'].widget.attrs.update({'placeholder': 'your@email.com', 'type': 'email'})
-        self.fields['phone_number'].widget.attrs.update({'placeholder': '09XXXXXXXXX', 'type': 'tel'})
-        self.fields['water_meter_id'].widget.attrs.update({'placeholder': 'Meter ID'})
-        self.fields['password1'].widget.attrs.update({'placeholder': 'Create a strong password'})
-        self.fields['password2'].widget.attrs.update({'placeholder': 'Confirm your password'})
+        _plain_inputs(self, {
+            'first_name': 'given-name', 'last_name': 'family-name', 'username': 'username',
+            'email': 'email', 'phone_number': 'tel', 'specific_address': 'street-address',
+            'password1': 'new-password', 'password2': 'new-password', 'middle_initial': 'off',
+            'water_meter_id': 'off',
+        })
+        self.fields['middle_initial'].widget.attrs['maxlength'] = '1'
+        self.fields['middle_initial'].label = 'Middle initial'
+        self.fields['phone_number'].label = 'Mobile number'
+        self.fields['phone_number'].help_text = 'For bill reminders and account notices. For example, 0917 123 4567'
+        self.fields['water_meter_id'].label = 'Water meter number'
+        self.fields['water_meter_id'].help_text = 'Printed on the meter and on your last bill.'
+        self.fields['purok_number'].label = 'Purok'
+        self.fields['specific_address'].label = 'House number and street, or landmark'
+        self.fields['username'].help_text = 'You use this to sign in. Letters, numbers and @ . + - _ only.'
+        self.fields['password2'].label = 'Type the password again'
+        self.fields['password2'].help_text = ''
 
     def clean_water_meter_id(self):
         wm = self.cleaned_data['water_meter_id']
@@ -167,7 +191,6 @@ class UserLoginForm(AuthenticationForm):
     username = forms.CharField(
         widget=forms.TextInput(attrs={
             'class': 'form-control form-control-lg',
-            'placeholder': 'Username',
             'id': 'login-username',
             'autocomplete': 'username'
         })
@@ -175,7 +198,6 @@ class UserLoginForm(AuthenticationForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={
             'class': 'form-control form-control-lg',
-            'placeholder': 'Password',
             'id': 'login-password',
             'autocomplete': 'current-password'
         })
@@ -185,13 +207,11 @@ class UserLoginForm(AuthenticationForm):
         super().__init__(*args, **kwargs)
         self.fields['username'].widget.attrs.update({
             'class': 'form-control form-control-lg',
-            'placeholder': 'Username',
             'id': 'login-username',
             'autocomplete': 'username'
         })
         self.fields['password'].widget.attrs.update({
             'class': 'form-control form-control-lg',
-            'placeholder': 'Password',
             'id': 'login-password',
             'autocomplete': 'current-password'
         })

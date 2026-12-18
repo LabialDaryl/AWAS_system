@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',  # used by the payment proof pages
     
     # Third-party apps
     'crispy_forms',
@@ -62,6 +63,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.media',
                 'core.context_processors.notifications',
+                'core.context_processors.site',
             ],
         },
     },
@@ -188,6 +190,21 @@ CONNECTION_TYPE_CHOICES = [
 MINIMUM_CUBIC_METERS = config('MINIMUM_CUBIC_METERS', default=10, cast=int)
 RATE_PER_CUBIC_METER = config('RATE_PER_CUBIC_METER', default=15.00, cast=float)
 MINIMUM_CHARGE = config('MINIMUM_CHARGE', default=150.00, cast=float)
+
+# Public details shown on every page (header, footer, contact page).
+# Leave a value empty to hide it. SEAL_IMAGE is a static file path, e.g. images/seal.png
+BARANGAY_NAME = config('BARANGAY_NAME', default='Barangay Adlay')
+OFFICE_ADDRESS = config('OFFICE_ADDRESS', default='Barangay Hall, Barangay Adlay, Carrascal, Surigao del Sur')
+OFFICE_HOURS = config('OFFICE_HOURS', default='Monday to Friday, 8 AM to 5 PM')
+OFFICE_PHONE = config('OFFICE_PHONE', default='')
+OFFICE_EMAIL = config('OFFICE_EMAIL', default='')
+SEAL_IMAGE = config('SEAL_IMAGE', default='')
+
+# The barangay's GCash account that customers pay into. Shown on the payment page.
+# Leave the number empty to show only the QR code.
+GCASH_ACCOUNT_NAME = config('GCASH_ACCOUNT_NAME', default='')
+GCASH_NUMBER = config('GCASH_NUMBER', default='')
+GCASH_QR_IMAGE = config('GCASH_QR_IMAGE', default='images/gcash.jpg')
 
 # SMS (Semaphore). Leave SMS_PROVIDER=console to only log messages.
 SMS_PROVIDER = config('SMS_PROVIDER', default='console')

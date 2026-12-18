@@ -1,28 +1,35 @@
 {% extends 'customer/base_customer.html' %}
+{% load awas %}
+{% block title %}Your bills{% endblock %}
 {% block customer_content %}
-<h2>My Bills</h2>
-<table class="table table-striped mt-3">
-  <thead>
-    <tr>
-      <th>Month</th><th>Consumption (cu.m)</th><th>Total</th><th>Status</th><th>Action</th><th>Payment</th>
-    </tr>
-    </tr>
-  </thead>
-  <tbody>
-    {% for b in bills %}
-      <tr>
-        <td>{{ b.billing_month|date:'F Y' }}</td>
-        <td>{{ b.water_consumption }}</td>
-        <td>₱{{ b.total_amount }}</td>
-        <td>{{ b.get_payment_status_display }}</td>
-        <td>
-          <a class="btn btn-sm btn-secondary" href="/billing/customer/bill/{{ b.id }}/">Details</a>
-        </td>
-        <td><a class="btn btn-sm btn-success" href="{% url 'payments:initiate_payment' b.id %}">Pay</a></td>
+<div class="aw-page-head">
+  <h1>Your bills</h1>
+  <p>Newest first. Open a bill to see the meter readings and to pay.</p>
+</div>
+{% if bills %}
+<div class="aw-table-wrap">
+  <table class="aw-table">
+    <caption class="aw-visually-hidden">Your water bills</caption>
+    <thead><tr>
+      <th scope="col">Month</th><th scope="col" class="aw-num">Water used</th><th scope="col" class="aw-num">Amount</th>
+      <th scope="col" class="aw-num">Balance</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col"><span class="aw-visually-hidden">Action</span></th>
+    </tr></thead>
+    <tbody>
+      {% for b in bills %}
+      <tr{% if b.payment_status == 'overdue' %} class="aw-r-err"{% endif %}>
+        <td><a href="{% url 'billing:bill_detail' b.id %}">{{ b.billing_month|date:'F Y' }}</a></td>
+        <td class="aw-num">{{ b.water_consumption|floatformat:0 }} m³</td>
+        <td class="aw-num">{{ b.total_amount|peso }}</td>
+        <td class="aw-num">{{ b.balance|peso }}</td>
+        <td>{{ b.due_date|date:'M j, Y' }}</td>
+        <td>{% bill_status b %}</td>
+        <td>{% if b.balance > 0 %}<a href="{% url 'payments:payment_instructions' b.id %}">Pay<span class="aw-visually-hidden"> {{ b.billing_month|date:'F Y' }} bill</span></a>{% endif %}</td>
       </tr>
-    {% empty %}
-      <tr><td colspan="6" class="text-center">No bills found.</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="aw-callout" style="max-width:640px"><b>No bills yet</b>Your first bill appears here after the water office reads your meter.</div>
+{% endif %}
 {% endblock %}

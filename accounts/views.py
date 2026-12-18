@@ -54,11 +54,10 @@ def user_login(request):
                     return redirect('billing:customer_dashboard')
             else:
                 messages.error(request, 'Invalid username or password.')
-        else:
-            messages.error(request, 'Invalid username or password.')
+        # An invalid form shows its own error summary on the page.
     else:
         form = UserLoginForm()
-    
+
     # If it's an AJAX request (modal submission), return JSON response
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         from django.http import JsonResponse
@@ -98,8 +97,6 @@ def staff_login(request):
                 return redirect('billing:staff_dashboard')
             else:
                 messages.error(request, 'Staff access only. Please use the customer login.')
-        else:
-            messages.error(request, 'Invalid username or password.')
     else:
         form = UserLoginForm()
     return render(request, 'accounts/staff_login.html', {'form': form})
@@ -131,17 +128,23 @@ def register_info(request):
                 from django.http import JsonResponse
                 return JsonResponse({'success': True, 'redirect': reverse('accounts:login')})
             return redirect('accounts:login')
-        else:
-            messages.error(request, 'Please correct the errors below.')
     else:
+        # First question: only people with a water meter can open an online account.
+        meter = request.GET.get('meter')
+        if meter == 'no':
+            return redirect('core:connection_request')
+        if meter != 'yes':
+            return render(request, 'accounts/register_start.html', {
+                'missing_answer': 'meter' in request.GET,
+            })
         form = CustomerSelfRegistrationForm()
-    
+
     # If it's an AJAX request (modal submission), return JSON response
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         from django.http import JsonResponse
         if request.method == 'POST':
             return JsonResponse({'success': False, 'errors': form.errors})
-    
+
     return render(request, 'accounts/register.html', {'form': form})
 
 

@@ -129,6 +129,16 @@ class Bill(models.Model):
         return 'unpaid'
 
     @property
+    def excess_cubic_meters(self):
+        """Water used above the minimum, in m³ (0 if within the minimum)."""
+        return max(Decimal(self.water_consumption or 0) - Decimal(self.minimum_cubic_meters or 0), Decimal(0))
+
+    @property
+    def excess_charge(self):
+        """The part of the bill for water above the minimum."""
+        return Decimal(self.water_charge or 0) - Decimal(self.minimum_charge or 0)
+
+    @property
     def is_due_soon(self):
         """Check if bill is due within notification period"""
         days_until_due = (self.due_date - timezone.now().date()).days

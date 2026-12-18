@@ -1,15 +1,23 @@
 {% extends 'customer/base_customer.html' %}
+{% block title %}Your requests{% endblock %}
 {% block customer_content %}
-<h2>My Complaints</h2>
-<a class="btn btn-primary mb-3" href="/complaints/create/">New Complaint/Suggestion</a>
-<ul class="list-group">
+<div class="aw-page-head aw-row" style="justify-content:space-between; align-items:flex-end">
+  <div><h1>Your requests</h1><p>Problems you reported and questions you asked, with the water office's replies.</p></div>
+  <a class="aw-btn aw-btn-primary" href="{% url 'complaints:create_complaint' %}">Report a problem</a>
+</div>
+{% if complaints %}
+<ul class="aw-tasks" style="max-width:760px">
   {% for c in complaints %}
-    <li class="list-group-item d-flex justify-content-between">
-      <span><strong>{{ c.subject }}</strong> — {{ c.get_status_display }}</span>
-      <a class="btn btn-sm btn-outline-secondary" href="/complaints/{{ c.id }}/">View</a>
-    </li>
-  {% empty %}
-    <li class="list-group-item">No complaints.</li>
+  <li class="aw-task">
+    <a href="{% url 'complaints:complaint_detail' c.id %}">{{ c.subject }}</a>
+    <p>{{ c.get_type_display }} · sent {{ c.created_at|date:'F j, Y' }}{% if c.response %} · the office replied{% endif %}</p>
+    {% if c.status == 'resolved' or c.status == 'closed' %}<span class="aw-tag aw-tag-paid">{{ c.get_status_display }}</span>
+    {% elif c.status == 'in_progress' %}<span class="aw-tag aw-tag-info">Being worked on</span>
+    {% else %}<span class="aw-tag aw-tag-due">Waiting for staff</span>{% endif %}
+  </li>
   {% endfor %}
 </ul>
+{% else %}
+<div class="aw-callout" style="max-width:640px"><b>No requests yet</b>Report no water, a leak, low pressure or a meter problem, and follow the reply here.</div>
+{% endif %}
 {% endblock %}

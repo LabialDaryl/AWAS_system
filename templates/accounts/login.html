@@ -1,189 +1,32 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block extra_css %}
-<style>
-  body {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    margin: 0;
-    padding: 0;
-    position: relative;
-  }
-  
-  .background-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-image: url('{% static "images/customer_login_bg.jpg" %}');
-    background-repeat: no-repeat;
-    background-position: center center;
-    background-attachment: fixed;
-    background-size: cover;
-    z-index: -1;
-  }
-  
-  .background-overlay::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6));
-  }
-  
-  .login-container {
-    background: rgba(255, 255, 255, 0.98);
-    border-radius: 0.5rem;
-    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
-    backdrop-filter: blur(2px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    margin: 20px 0;
-    position: relative;
-    z-index: 1;
-  }
-  
-  .form-control, .input-group-text {
-    background-color: rgba(255, 255, 255, 0.9);
-  }
-  
-  /* Ensure the background covers the full viewport */
-  html, body {
-    height: 100%;
-    margin: 0;
-    padding: 0;
-  }
-  
-  /* Fix for the background in different browsers */
-  @supports (-webkit-touch-callout: none) {
-    .background-overlay {
-      background-attachment: scroll;
-    }
-  }
-  
-  @supports not (-webkit-touch-callout: none) {
-    .background-overlay {
-      background-attachment: fixed;
-    }
-  }
-</style>
-{% endblock %}
-
+{% block title %}{% if form.errors %}Error: {% endif %}Sign in{% endblock %}
 {% block content %}
-{% load static %}
-<div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background-image: url('{% static 'images/customer_login_bg.jpg' %}'); background-repeat: no-repeat; background-position: center center; background-attachment: fixed; background-size: cover; image-rendering: pixelated;">
-  <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3));"></div>
-</div>
-<div class="container py-5" style="position: relative; z-index: 1;">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-      <div class="login-container p-4 p-md-5">
-        <div class="text-center mb-4">
-          <h2 class="h3 mb-2" style="color: #ffffff; font-weight: 900; font-size: 3rem;">Welcome Back</h2>
-          <p style="color: #93c4f6; font-weight: 500; font-size: 1.5rem;">Please sign in to your account</p>
-        </div>
-
-          {% if form and form.non_field_errors %}
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-              <i class="fas fa-exclamation-circle me-2"></i>
-              {{ form.non_field_errors|striptags }}
-              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-          {% endif %}
-
-          <form method="post" novalidate>
-            {% csrf_token %}
-            
-            <div class="mb-4">
-              <label for="username" class="form-label fw-medium" style="color: #ffffff;">Username</label>
-              <div class="input-group">
-                <span class="input-group-text">
-                  <i class="fas fa-user text-muted"></i>
-                </span>
-                <input type="text" 
-                       class="form-control form-control-lg {% if form.username.errors %}is-invalid{% endif %}" 
-                       id="username" 
-                       name="username" 
-                       value="{{ form.username.value|default:'' }}"
-                       placeholder="Enter your username"
-                       required
-                       autofocus>
-                {% if form.username.errors %}
-                  <div class="invalid-feedback">
-                    {{ form.username.errors.0 }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-
-            <div class="mb-4">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <label for="password" class="form-label fw-medium" style="color: #ffffff;">Password</label>
-                <a href="{% url 'accounts:password_reset' %}" class="small text-decoration-underline" style="color: #fcfdff;">Forgot password?</a>
-              </div>
-              <div class="input-group">
-                <span class="input-group-text">
-                  <i class="fas fa-lock text-muted"></i>
-                </span>
-                <input type="password" 
-                       class="form-control form-control-lg {% if form.password.errors %}is-invalid{% endif %}" 
-                       id="password" 
-                       name="password" 
-                       placeholder="Enter your password"
-                       required>
-                {% if form.password.errors %}
-                  <div class="invalid-feedback">
-                    {{ form.password.errors.0 }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-
-            <div class="form-check mb-4">
-              <input class="form-check-input" type="checkbox" id="remember" name="remember">
-              <label class="form-check-label" for="remember" style="color: #ffffff;">
-                Remember me
-              </label>
-            </div>
-
-            <div class="d-grid mb-4">
-              <button type="submit" class="btn btn-primary btn-lg py-2">
-                <i class="fas fa-sign-in-alt me-2"></i>Sign In
-              </button>
-            </div>
-
-            <div class="text-center pt-3 border-top">
-              <p class="mb-0" style="color: #ffffff;">Don't have an account? 
-                <a href="{% url 'accounts:register' %}" class="fw-medium text-decoration-underline" style="color: #fcfdff;">Create one</a>
-              </p>
-            </div>
-          </form>
-        </div>
-      </div>
+<div class="aw-wrap">
+  <div class="aw-account">
+    <div>
+      <form method="post" class="aw-form" novalidate>
+        {% csrf_token %}
+        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+        {% include 'components/error_summary.html' with form=form %}
+        <h1>Sign in</h1>
+        {% include 'components/field.html' with field=form.username label='Username' %}
+        {% include 'components/field.html' with field=form.password label='Password' password=True %}
+        <p class="aw-body-sm" style="margin-top:calc(var(--space-4) * -1)"><a href="{% url 'accounts:password_reset' %}">I forgot my password</a></p>
+        <div><button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Signing in…">Sign in</button></div>
+        <details class="aw-details">
+          <summary>I forgot my username</summary>
+          <p>Visit or call the water office{% if site.office_hours %} ({{ site.office_hours }}){% endif %}. Bring your water meter number so staff can find your account.</p>
+        </details>
+      </form>
     </div>
+    <aside class="aw-aside">
+      <h2>No account yet?</h2>
+      <p>If you have a water meter, <a href="{% url 'accounts:register' %}">create an account</a> with your meter number. New accounts are checked by the water office before you can sign in.</p>
+      <h2>Need a water connection?</h2>
+      <p><a href="{% url 'core:connection_request' %}">Apply for a new connection</a>.</p>
+      <h2>Barangay staff</h2>
+      <p>Use the <a href="{% url 'accounts:staff_login' %}">staff sign-in page</a>.</p>
+    </aside>
   </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-
-  // Add validation classes on form submission
-  const form = document.querySelector('form');
-  if (form) {
-    form.addEventListener('submit', function(event) {
-      if (!form.checkValidity()) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      form.classList.add('was-validated');
-    }, false);
-  }
-});
-</script>
 {% endblock %}

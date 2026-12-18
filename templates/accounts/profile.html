@@ -1,12 +1,30 @@
 {% extends 'customer/base_customer.html' %}
+{% block title %}Your details{% endblock %}
 {% block customer_content %}
-<h2>My Profile</h2>
-<div class="card p-4 shadow-sm mt-3">
-  <p><strong>Name:</strong> {{ user.get_full_name }}</p>
-  <p><strong>Username:</strong> {{ user.username }}</p>
-  <p><strong>Email:</strong> {{ user.email }}</p>
-  <p><strong>Purok:</strong> {{ user.purok_number }}</p>
-  <p><strong>Water Meter ID:</strong> {{ user.water_meter_id|default:'—' }}</p>
-  <a class="btn btn-outline-primary" href="/accounts/profile/edit/">Edit Profile</a>
+<div class="aw-page-head"><h1>Your details</h1><p>Keep your mobile number and email up to date so you get bill reminders.</p></div>
+<div class="aw-grid-main-aside">
+  <section class="aw-panel">
+    <div class="aw-panel-head"><h2>Account</h2><a href="{% url 'accounts:edit_profile' %}">Change</a></div>
+    <div class="aw-panel-body">
+      <dl class="aw-dl aw-dl-left">
+        <dt>Name</dt><dd>{{ user.get_full_name }}</dd>
+        <dt>Username</dt><dd>{{ user.username }}</dd>
+        <dt>Email</dt><dd>{{ user.email|default:"Not set" }}</dd>
+        <dt>Mobile number</dt><dd>{{ user.phone_number|default:"Not set" }}</dd>
+        {% if user.is_customer %}
+        <dt>Water meter</dt><dd>{{ user.water_meter_id|default:"Not set" }}</dd>
+        <dt>Purok</dt><dd>{{ user.purok_number|default:"Not set" }}</dd>
+        <dt>Address</dt><dd>{{ user.specific_address|default:"Not set" }}</dd>
+        <dt>Connection</dt><dd>{{ user.get_connection_type_display|default:"Not set" }}</dd>
+        {% endif %}
+      </dl>
+    </div>
+  </section>
+  <aside class="aw-aside">
+    <h2>Change your meter or purok</h2>
+    <p>These are set by the water office. <a href="{% url 'core:contact' %}">Contact the office</a> if they are wrong.</p>
+    <h2>Your data</h2>
+    <p>You can ask for a copy of your data or for corrections. See the <a href="{% url 'core:privacy' %}">privacy notice</a>.</p>
+  </aside>
 </div>
 {% endblock %}

@@ -1,14 +1,23 @@
 {% extends 'customer/base_customer.html' %}
+{% block title %}{% if form.errors %}Error: {% endif %}Report a problem{% endblock %}
 {% block customer_content %}
-<h2>Submit Complaint/Suggestion</h2>
-<form method="post" enctype="multipart/form-data" class="card p-4 shadow-sm mt-3">
-  {% csrf_token %}
-  {% for field in form %}
-    <div class="mb-3">
-      <label class="form-label">{{ field.label }}</label>
-      {{ field }}
-    </div>
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">Submit</button>
-</form>
+<a class="aw-back" href="{% url 'complaints:complaint_list' %}">Back to your requests</a>
+<div class="aw-grid-main-aside">
+  <form method="post" enctype="multipart/form-data" class="aw-form" novalidate>
+    {% csrf_token %}
+    {% include 'components/error_summary.html' with form=form %}
+    <h1>Report a problem or ask a question</h1>
+    {% include 'components/field.html' with field=form.type width='aw-w-10' %}
+    {% include 'components/field.html' with field=form.subject %}
+    {% include 'components/field.html' with field=form.description %}
+    {% include 'components/field.html' with field=form.attachment %}
+    <div><button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Sending…">Send</button></div>
+  </form>
+  <aside class="aw-aside">
+    <h2>Emergency?</h2>
+    <p>For a burst pipe or flooding, go to the barangay hall{% if site.office_phone %} or call {{ site.office_phone }}{% endif %} right away.</p>
+    <h2>What happens next</h2>
+    <p>Staff read new requests every working day. You get a notice when they reply.</p>
+  </aside>
+</div>
 {% endblock %}

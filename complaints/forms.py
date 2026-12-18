@@ -8,8 +8,9 @@ class ComplaintForm(forms.ModelForm):
     """Form for customers to submit complaints/suggestions"""
     attachment = forms.FileField(
         required=False,
+        label='Photo or document',
         validators=[FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'])],
-        help_text='Allowed formats: PDF, JPG, PNG, DOC, DOCX (Max 5MB)'
+        help_text='A photo of the leak or meter helps. JPG, PNG, PDF or Word file, up to 5 MB.'
     )
 
     class Meta:
@@ -17,6 +18,15 @@ class ComplaintForm(forms.ModelForm):
         fields = ['type', 'subject', 'description', 'attachment']
         widgets = {
             'description': forms.Textarea(attrs={'rows': 5}),
+        }
+        labels = {
+            'type': 'What kind of request is this?',
+            'subject': 'Short summary',
+            'description': 'Details',
+        }
+        help_texts = {
+            'subject': 'For example: No water since this morning',
+            'description': 'Say where (house, street or landmark), when it started, and anything else staff should know.',
         }
 
     def clean_attachment(self):
@@ -45,5 +55,5 @@ class ComplaintCommentForm(forms.ModelForm):
         model = ComplaintComment
         fields = ['comment']
         widgets = {
-            'comment': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Add a comment...'}),
+            'comment': forms.Textarea(attrs={'rows': 3}),
         }

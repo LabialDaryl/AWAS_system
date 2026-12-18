@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{% if missing_answer %}Error: {% endif %}Create an account{% endblock %}
+{% block content %}
+<div class="aw-wrap">
+  <div class="aw-account">
+    <div>
+      <a class="aw-back" href="{% url 'accounts:login' %}">Back</a>
+      <form method="get" action="{% url 'accounts:register' %}" class="aw-form" data-aw-allow-resubmit>
+        {% if missing_answer %}
+        <div class="aw-error-summary" role="alert">
+          <b>There is a problem</b>
+          <ul><li><a href="#meter-yes">Choose yes if you already have a water meter</a></li></ul>
+        </div>
+        {% endif %}
+        <fieldset class="aw-fieldset">
+          <legend><h1>Do you already have a water meter?</h1></legend>
+          <div class="aw-field{% if missing_answer %} aw-field-error{% endif %}" style="max-width:560px">
+            <span class="aw-hint">An online account is for households and businesses that are already connected.</span>
+            {% if missing_answer %}<span class="aw-err-msg">Choose yes if you already have a water meter</span>{% endif %}
+            <div class="aw-radios" style="margin-top:var(--space-3)">
+              <label class="aw-radio" for="meter-yes"><input type="radio" id="meter-yes" name="meter" value="yes"><b>Yes</b><span>I have a meter number from the water office.</span></label>
+              <label class="aw-radio" for="meter-no"><input type="radio" id="meter-no" name="meter" value="no"><b>No</b><span>I need a new water connection first.</span></label>
+            </div>
+          </div>
+        </fieldset>
+        <div><button type="submit" class="aw-btn aw-btn-primary">Continue</button></div>
+      </form>
+    </div>
+    <aside class="aw-aside">
+      <h2>What you need</h2>
+      <p>Your water meter number, a mobile number and an email address. It takes about 5 minutes.</p>
+      <h2>After you sign up</h2>
+      <p>The water office checks your details against their records. You get a text message when you can sign in.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

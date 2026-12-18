@@ -134,3 +134,26 @@ def get_system_notifications(request):
             })
     
     return items
+
+
+def site(request):
+    """Barangay and office details plus water rates, for every template."""
+    from decimal import Decimal
+    return {
+        'site': {
+            'barangay': settings.BARANGAY_NAME,
+            'office_address': settings.OFFICE_ADDRESS,
+            'office_hours': settings.OFFICE_HOURS,
+            'office_phone': settings.OFFICE_PHONE,
+            'office_email': settings.OFFICE_EMAIL,
+            'seal_image': settings.SEAL_IMAGE,
+            'gcash_name': settings.GCASH_ACCOUNT_NAME,
+            'gcash_number': settings.GCASH_NUMBER,
+            'gcash_qr': settings.GCASH_QR_IMAGE,
+        },
+        'rates': {
+            'minimum_m3': settings.MINIMUM_CUBIC_METERS,
+            'minimum_charge': Decimal(str(settings.MINIMUM_CHARGE)),
+            'per_m3': Decimal(str(settings.RATE_PER_CUBIC_METER)),
+        },
+    }

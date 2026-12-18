@@ -1,42 +1,16 @@
 {% extends 'base.html' %}
-
+{# Staff pages: side menu + work area. Messages are shown once, by base.html. #}
 {% block content %}
-<div class="dashboard-shell staff-dashboard">
-  <!-- Sidebar -->
-  <div class="dashboard-sidebar">
-    <div class="collapse d-md-block" id="staffSidebar">
-      <div class="dashboard-sidebar-card">
-        {% include 'staff/_sidebar.html' %}
-      </div>
-    </div>
+<div class="aw-wrap aw-app aw-app-wide staff-area">
+  <div>
+    <button class="aw-btn aw-btn-secondary aw-btn-block aw-side-toggle" type="button"
+            data-aw-side-toggle aria-controls="staff-menu" aria-expanded="false">Staff menu</button>
+    <nav class="aw-side" id="staff-menu" aria-label="Staff">
+      {% include 'staff/_sidebar.html' %}
+    </nav>
   </div>
-
-  <!-- Main scrollable content -->
-  <section class="dashboard-content">
-    <!-- Mobile sidebar toggle -->
-    <button
-      class="btn btn-outline-primary w-100 d-md-none mb-3 sidebar-toggle-btn"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#staffSidebar"
-      aria-expanded="false"
-      aria-controls="staffSidebar"
-    >
-      <i class="fas fa-bars me-2"></i>
-      Staff Menu
-    </button>
-
-    {% if messages %}
-      {% for message in messages %}
-        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-          {{ message }}
-          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-      {% endfor %}
-    {% endif %}
-
+  <section class="staff-content">
     {% block staff_content %}{% endblock %}
   </section>
 </div>
 {% endblock %}
-

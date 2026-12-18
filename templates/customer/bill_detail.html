@@ -1,24 +1,84 @@
 {% extends 'customer/base_customer.html' %}
+{% load awas %}
+{% block title %}Bill for {{ bill.billing_month|date:'F Y' }}{% endblock %}
 {% block customer_content %}
-<h2>Bill Details</h2>
-<div class="card p-4 shadow-sm mt-3">
-  <div class="row">
-    <div class="col-md-6">
-      <p><strong>Billing Month:</strong> {{ bill.billing_month|date:'F Y' }}</p>
-      <p><strong>Previous Reading:</strong> {{ bill.previous_reading }}</p>
-      <p><strong>Present Reading:</strong> {{ bill.present_reading }}</p>
-      <p><strong>Consumption:</strong> {{ bill.water_consumption }} cu.m</p>
-    </div>
-    <div class="col-md-6">
-      <p><strong>Minimum cu.m:</strong> {{ bill.minimum_cubic_meters }}</p>
-      <p><strong>Total Amount:</strong> ₱{{ bill.total_amount }}</p>
-      <p><strong>Balance:</strong> ₱{{ bill.balance }}</p>
-      <p><strong>Due Date:</strong> {{ bill.due_date }}</p>
-      <p><strong>Disconnection Date:</strong> {{ bill.disconnection_date }}</p>
-    </div>
+<a class="aw-back aw-no-print" href="{% if user.is_staff_member %}{% url 'billing:customer_detail' bill.customer_id %}{% else %}{% url 'billing:customer_bills' %}{% endif %}">Back to bills</a>
+<div class="aw-page-head">
+  <h1>Bill for {{ bill.billing_month|date:'F Y' }}</h1>
+  <p>{{ bill.customer.get_full_name }} · Meter {{ bill.customer.water_meter_id|default:"not set" }}{% if bill.customer.purok_number %} · Purok {{ bill.customer.purok_number }}{% endif %}</p>
+</div>
+
+<div class="aw-grid-2">
+  <div class="aw-stack">
+    {% if latest_proof.status == 'pending' %}
+      <div class="aw-callout"><b>Your GCash receipt is being checked</b>You sent it on {{ latest_proof.submitted_at|date:'F j' }} (reference {{ latest_proof.reference_number }}). You will get a notice when staff finish.</div>
+    {% elif latest_proof.status == 'rejected' and bill.balance > 0 %}
+      <div class="aw-callout aw-callout-err"><b>Your GCash receipt was not accepted</b>{% if rejection_reason %}Reason: {{ rejection_reason }}. {% endif %}<a href="{% url 'payments:submit_payment_proof' bill.id %}">Send a new receipt</a> or contact the water office.</div>
+    {% endif %}
+
+    <section class="aw-panel aw-stmt" aria-labelledby="sum-h">
+      <div class="aw-panel-head"><h2 id="sum-h">Amount</h2>{% bill_status bill %}</div>
+      <div class="aw-panel-body">
+        <dl class="aw-dl">
+          <dt>First {{ bill.minimum_cubic_meters|floatformat:0 }} m³ (minimum)</dt><dd>{{ bill.minimum_charge|peso }}</dd>
+          {% if bill.excess_charge > 0 %}<dt>{{ bill.excess_cubic_meters|floatformat:0 }} m³ more × {{ bill.rate_per_cubic_meter|peso }}</dt><dd>{{ bill.excess_charge|peso }}</dd>{% endif %}
+          <dt><b>Bill amount</b></dt><dd><b>{{ bill.total_amount|peso }}</b></dd>
+          {% if bill.amount_paid %}<dt>Paid so far</dt><dd>− {{ bill.amount_paid|peso }}</dd>{% endif %}
+        </dl>
+        <div class="aw-due-block">
+          <span class="aw-due-label">Balance</span>
+          <strong class="aw-due-amount">{{ bill.balance|peso }}</strong>
+          {% if bill.balance > 0 %}
+          <div class="aw-due-meta"><span>Due {{ bill.due_date|date:'F j, Y' }}.</span></div>
+          {% if not user.is_staff_member and latest_proof.status != 'pending' %}
+          <div class="aw-row aw-no-print">
+            <a class="aw-btn aw-btn-primary" href="{% url 'payments:payment_instructions' bill.id %}">Pay with GCash</a>
+            <button type="button" class="aw-btn aw-btn-link" onclick="window.print()">Print this bill</button>
+          </div>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </section>
+    {% if bill.balance > 0 %}
+    <div class="aw-callout aw-callout-warn"><b>Disconnection date: {{ bill.disconnection_date|date:'F j, Y' }}</b>Service may be disconnected if the bill is still unpaid on this date. You can also pay in cash at the barangay hall.</div>
+    {% endif %}
   </div>
-  {% if user == bill.customer and bill.balance > 0 %}
-    <a class="btn btn-primary" href="/payments/pay/{{ bill.id }}/">Pay Now</a>
-  {% endif %}
+
+  <div class="aw-stack">
+    <section class="aw-panel" aria-labelledby="read-h">
+      <div class="aw-panel-head"><h2 id="read-h">Meter readings</h2></div>
+      <div class="aw-panel-body">
+        <dl class="aw-dl">
+          <dt>This reading</dt><dd>{{ bill.present_reading|floatformat:0 }}</dd>
+          <dt>Last reading</dt><dd>{{ bill.previous_reading|floatformat:0 }}</dd>
+          <dt><b>Water used</b></dt><dd><b>{{ bill.water_consumption|floatformat:0 }} m³</b></dd>
+          <dt>Rate after {{ bill.minimum_cubic_meters|floatformat:0 }} m³</dt><dd>{{ bill.rate_per_cubic_meter|peso }} per m³</dd>
+        </dl>
+        <p class="aw-body-sm aw-muted" style="margin-top:var(--space-4)">Reading looks wrong? <a href="{% url 'complaints:create_complaint' %}">Report a meter problem</a>.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="pay-h">
+      <h2 id="pay-h" class="aw-h3">Payments for this bill</h2>
+      {% if payments %}
+      <table class="aw-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">How</th><th scope="col" class="aw-num">Amount</th><th scope="col"><span class="aw-visually-hidden">Receipt</span></th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td>{{ p.payment_date|date:'M j, Y' }}</td>
+            <td>{{ p.get_payment_method_display }}{% if p.payment_status == 'refunded' %} <span class="aw-tag aw-tag-neutral">Refunded</span>{% endif %}</td>
+            <td class="aw-num">{{ p.amount|peso }}</td>
+            <td><a href="{% url 'payments:download_receipt' p.payment_id %}">Receipt<span class="aw-visually-hidden"> {{ p.reference_number }}</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="aw-body-sm">No payments yet.</p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

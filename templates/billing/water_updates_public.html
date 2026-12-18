@@ -1,34 +1,26 @@
 {% extends 'customer/base_customer.html' %}
+{% block title %}Service advisories{% endblock %}
 {% block customer_content %}
-<h2 class="mb-3"><i class="fas fa-droplet me-2"></i>Water Updates</h2>
-
-<div class="card shadow-sm">
-  <div class="card-body">
-    {% if updates %}
-      <ul class="list-group list-group-flush">
-        {% for u in updates %}
-          <li class="list-group-item">
-            <div class="d-flex align-items-start">
-              <span class="badge bg-info text-dark me-3">{{ u.update_type|default:u.title }}</span>
-              <div class="flex-grow-1">
-                {% if u.title %}<h6 class="mb-1 fw-semibold">{{ u.title }}</h6>{% endif %}
-                <div class="small text-muted mb-2">
-                  <i class="fas fa-calendar me-1"></i>{{ u.posted_at|date:'M d, Y' }} 
-                  <span class="ms-2"><i class="fas fa-exclamation-circle me-1"></i>Priority: {{ u.get_priority_display }}</span>
-                </div>
-                {% if u.content %}
-                  <p class="mb-0">{{ u.content }}</p>
-                {% endif %}
-              </div>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <div class="alert alert-info mb-0">
-        <i class="fas fa-info-circle me-2"></i>No updates available.
-      </div>
-    {% endif %}
-  </div>
+<div class="aw-page-head">
+  <h1>Service advisories</h1>
+  <p>{% if user.is_authenticated and user.purok_number %}Advisories for all puroks and for Purok {{ user.purok_number }}.{% else %}Water interruptions, repairs and announcements.{% endif %}</p>
 </div>
+{% if updates %}
+  <ul class="aw-tasks" style="max-width: 760px">
+    {% for u in updates %}
+      <li class="aw-task" style="grid-template-columns: 1fr">
+        <div>
+          {% if u.update_type == 'Emergency' or u.priority == 'urgent' %}<span class="aw-tag aw-tag-overdue">{{ u.update_type }}</span>
+          {% elif u.update_type == 'Maintenance' %}<span class="aw-tag aw-tag-due">{{ u.update_type }}</span>
+          {% else %}<span class="aw-tag aw-tag-info">{{ u.update_type }}</span>{% endif %}
+          <span class="aw-body-sm aw-muted">&nbsp;Posted {{ u.posted_at|date:'F j, Y' }}{% if u.target_puroks %} · Purok {{ u.target_puroks }}{% else %} · All puroks{% endif %}</span>
+        </div>
+        <h2 class="aw-h3" style="margin:var(--space-2) 0 0">{{ u.title|default:u.update_type }}</h2>
+        <p style="grid-column:1; font-size:16px; line-height:24px; color:var(--ink)">{{ u.content|linebreaksbr }}</p>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="aw-callout" style="max-width: 760px">There are no service advisories right now.</div>
+{% endif %}
 {% endblock %}

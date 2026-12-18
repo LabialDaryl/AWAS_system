@@ -1,135 +1,86 @@
 {% extends 'customer/base_customer.html' %}
+{% load awas %}
+{% block title %}Your water account{% endblock %}
 {% block customer_content %}
-<h2 class="mb-3">Customer Dashboard</h2>
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card h-100">
-      <div class="card-header">Unpaid Bills</div>
-
-      <div class="card-body">
-        <p><strong>Total Unpaid:</strong> ₱{{ total_unpaid }}</p>
-        <ul class="list-group list-group-flush">
-          {% for b in unpaid_bills %}
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              <span>{{ b.billing_month|date:'F Y' }}</span>
-              <a href="/billing/customer/bill/{{ b.id }}/" class="btn btn-sm btn-primary">View</a>
-            </li>
-          {% empty %}
-            <li class="list-group-item">No unpaid bills.</li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card h-100">
-      <div class="card-header">Recent Updates</div>
-      <div class="card-body">
-        <ul class="list-group list-group-flush">
-          {% for u in water_updates %}
-            <li class="list-group-item">
-              <span class="badge bg-info text-dark me-2">{{ u.update_type }}</span>
-              {% if u.title %}<strong>{{ u.title }}</strong><br/>{% endif %}
-              <small class="text-muted">{{ u.posted_at|date:'M d, Y' }}</small>
-            </li>
-          {% empty %}
-            <li class="list-group-item">No updates yet.</li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
-  </div>
+<div class="aw-page-head">
+  <h1>Good day, {{ user.first_name|default:user.username }}</h1>
+  <p>Meter {{ user.water_meter_id|default:"not set" }}{% if user.purok_number %} · Purok {{ user.purok_number }}{% endif %}</p>
 </div>
 
-<div class="card mt-3">
-  <div class="card-header">Water Consumption (Last Months)</div>
-  <div class="card-body">
-    <canvas id="consumptionChart" height="120"></canvas>
-  </div>
-  <div class="card-footer small text-muted">Shows water consumption and meter readings over time.</div>
-  {{ chart_labels|json_script:"chart-labels" }}
-  {{ chart_consumption|json_script:"chart-consumption" }}
-  {{ chart_prev|json_script:"chart-prev" }}
-  {{ chart_pres|json_script:"chart-pres" }}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script>
-    (function() {
-      const labels = JSON.parse(document.getElementById('chart-labels').textContent);
-      const dataConsumption = JSON.parse(document.getElementById('chart-consumption').textContent);
-      const dataPrev = JSON.parse(document.getElementById('chart-prev').textContent);
-      const dataPres = JSON.parse(document.getElementById('chart-pres').textContent);
-
-      const ctx = document.getElementById('consumptionChart').getContext('2d');
-      new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'Consumption (cu.m)',
-              data: dataConsumption,
-              borderColor: '#0d6efd',
-              backgroundColor: 'rgba(13,110,253,0.1)',
-              tension: 0.3,
-              fill: true,
-            },
-            {
-              label: 'Previous Reading',
-              data: dataPrev,
-              borderColor: '#6c757d',
-              backgroundColor: 'rgba(108,117,125,0.1)',
-              tension: 0.3,
-              fill: false,
-            },
-            {
-              label: 'Present Reading',
-              data: dataPres,
-              borderColor: '#198754',
-              backgroundColor: 'rgba(25,135,84,0.1)',
-              tension: 0.3,
-              fill: false,
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: { beginAtZero: true }
-          },
-          plugins: {
-            legend: { position: 'bottom' }
-          }
-        }
-      });
-    })();
-  </script>
-</div>
-<div class="card mt-3">
-  <div class="card-header">Recent Activities</div>
-  <div class="card-body p-0">
-    <ul class="list-group list-group-flush">
-      {% for a in recent_activities %}
-        <li class="list-group-item d-flex justify-content-between align-items-start">
-          <div class="me-auto">
-            <div>
-              {% if a.type == 'payment' %}<span class="badge bg-success me-2">Payment</span>{% endif %}
-              {% if a.type == 'bill' %}<span class="badge bg-primary me-2">Bill</span>{% endif %}
-              {% if a.type == 'complaint' %}<span class="badge bg-warning text-dark me-2">Complaint</span>{% endif %}
-              <strong>{{ a.title }}</strong>
-            </div>
-            <div class="small text-muted">{{ a.desc }}</div>
+<div class="ch-grid">
+  <div class="aw-stack">
+    {% if current_bill %}
+    <section class="aw-panel aw-stmt" aria-labelledby="stmt-h">
+      <div class="aw-panel-head"><h2 id="stmt-h">{% if current_bill.balance > 0 %}Amount due{% else %}Latest bill{% endif %}</h2><span>{{ current_bill.billing_month|date:'F Y' }}</span></div>
+      <div class="aw-panel-body">
+        <dl class="aw-dl">
+          <dt>Water used</dt><dd>{{ current_bill.water_consumption|floatformat:0 }} m³</dd>
+          <dt>Bill amount</dt><dd>{{ current_bill.total_amount|peso }}</dd>
+          {% if current_bill.amount_paid %}<dt>Paid so far</dt><dd>− {{ current_bill.amount_paid|peso }}</dd>{% endif %}
+        </dl>
+        <div class="aw-due-block">
+          <span class="aw-due-label">{% if current_bill.payment_status == 'overdue' %}Was due {{ current_bill.due_date|date:'F j, Y' }}{% elif current_bill.balance > 0 %}Pay by {{ current_bill.due_date|date:'F j' }}{% else %}Balance{% endif %}</span>
+          <strong class="aw-due-amount">{{ current_bill.balance|peso }}</strong>
+          <div class="aw-due-meta">{% bill_status current_bill %}
+            {% if current_bill.balance > 0 and unpaid_count > 1 %}<span>You have {{ unpaid_count }} unpaid bills. Total owed: <b class="aw-num">{{ total_unpaid|peso }}</b></span>{% endif %}
           </div>
-          {% if a.url %}<a class="btn btn-sm btn-outline-secondary" href="{{ a.url }}">View</a>{% endif %}
-        </li>
-      {% empty %}
-        <li class="list-group-item">No recent activity.</li>
-      {% endfor %}
-    </ul>
+          <div class="aw-row">
+            {% if current_bill.balance > 0 %}<a class="aw-btn aw-btn-primary" href="{% url 'payments:payment_instructions' current_bill.id %}">Pay with GCash</a>{% endif %}
+            <a href="{% url 'billing:bill_detail' current_bill.id %}">See bill details</a>
+          </div>
+        </div>
+      </div>
+    </section>
+    {% else %}
+    <div class="aw-callout"><b>No bills yet</b>Your first bill appears here after the water office reads your meter.</div>
+    {% endif %}
+
+    <section aria-labelledby="todo-h">
+      <h2 id="todo-h" class="aw-h3">What you can do</h2>
+      <ul class="aw-tasks">
+        <li class="aw-task"><a href="{% url 'billing:customer_bills' %}">See all your bills</a><p>Every month's reading, amount and status.</p></li>
+        <li class="aw-task"><a href="{% url 'payments:payment_history' %}">Payment history and receipts</a><p>Download an official receipt for any payment.</p></li>
+        <li class="aw-task"><a href="{% url 'complaints:create_complaint' %}">Report a problem</a><p>No water, a leak, low pressure or a meter problem.</p></li>
+      </ul>
+    </section>
   </div>
-  <div class="card-footer d-flex justify-content-between align-items-center">
-    <span class="small text-muted">Shows latest bills, payments, and complaints.</span>
-    <a href="#" class="btn btn-sm btn-outline-primary">View All Activities</a>
+
+  <div class="aw-stack">
+    {% if usage_bars %}
+    <section class="aw-panel" aria-labelledby="use-h">
+      <div class="aw-panel-head"><h2 id="use-h">Your water use</h2><span>cubic meters (m³)</span></div>
+      <div class="aw-panel-body">
+        <figure class="aw-chart">
+          <figcaption class="aw-body-sm aw-muted">Last {{ usage_bars|length }} month{{ usage_bars|length|pluralize }}. A sudden rise can mean a leak.</figcaption>
+          <div class="aw-bars" aria-hidden="true">
+            {% for b in usage_bars %}<div class="aw-bar{% if b.is_now %} aw-now{% endif %}"><b>{{ b.value|floatformat:0 }}</b><i style="height: {{ b.pct }}%"></i></div>{% endfor %}
+          </div>
+          <div class="aw-axis" aria-hidden="true">{% for b in usage_bars %}<span{% if b.is_now %} class="aw-now"{% endif %}>{{ b.label }}</span>{% endfor %}</div>
+          <table class="aw-visually-hidden">
+            <caption>Water use by month</caption>
+            <tr><th scope="col">Month</th><th scope="col">m³</th></tr>
+            {% for b in usage_bars %}<tr><td>{{ b.label }}</td><td>{{ b.value|floatformat:0 }}</td></tr>{% endfor %}
+          </table>
+        </figure>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="aw-panel" aria-labelledby="adv-h">
+      <div class="aw-panel-head"><h2 id="adv-h">Advisories for your area</h2></div>
+      <div class="aw-panel-body">
+        {% if water_updates %}
+          <ul class="ch-list">
+            {% for u in water_updates|slice:':3' %}
+              <li><b>{{ u.title|default:u.update_type }}</b>{{ u.content|truncatewords:18 }} <span class="aw-muted">· {{ u.posted_at|date:'M j' }}</span></li>
+            {% endfor %}
+          </ul>
+          <p class="aw-body-sm" style="margin-top:var(--space-3)"><a href="{% url 'billing:public_water_updates' %}">All advisories</a></p>
+        {% else %}
+          <p class="aw-body-sm">No advisories for your area right now.</p>
+        {% endif %}
+      </div>
+    </section>
   </div>
 </div>
 {% endblock %}

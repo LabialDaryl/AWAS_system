@@ -15,8 +15,9 @@ def landing_page(request):
     """Public landing page for non-authenticated users"""
     if request.user.is_authenticated:
         return redirect('core:home')
-    
-    return render(request, 'landing/index.html')
+
+    advisories = WaterUpdate.objects.filter(is_active=True).order_by('-posted_at')[:3]
+    return render(request, 'landing/index.html', {'advisories': advisories})
 
 
 def connection_request(request):
@@ -143,7 +144,11 @@ def mark_all_notifications_read(request):
             recipient=request.user,
             unread=True
         ).update(unread=False)
-        
+
+        # A plain form post (no script) goes back to the notifications page.
+        if 'csrfmiddlewaretoken' in request.POST:
+            messages.success(request, 'All notifications are marked as read.')
+            return redirect('core:notifications')
         return JsonResponse({
             'ok': True,
             'count': updated

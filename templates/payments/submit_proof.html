@@ -1,124 +1,28 @@
 {% extends 'customer/base_customer.html' %}
-{% load static %}
-
-{% block title %}{{ title }} - {{ block.super }}{% endblock %}
-
-{% block content %}
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">{{ title }}</h5>
-                </div>
-                <div class="card-body">
-                    {% if bill %}
-                    <div class="alert alert-info mb-3">
-                        <h6 class="alert-heading"><i class="fas fa-file-invoice-dollar me-2"></i>Bill Information</h6>
-                        <p class="mb-0">
-                            <strong>Bill #{{ bill.id }}</strong> | 
-                            Amount: <strong>₱{{ bill.total_amount|floatformat:2}}</strong> | 
-                            Due Date: {{ bill.due_date|date:"M d, Y" }}
-                        </p>
-                    </div>
-                    {% endif %}
-                    
-                    <div class="alert alert-warning">
-                        <i class="fas fa-info-circle me-2"></i>
-                        <strong>Instructions:</strong> Enter your GCash reference number and upload a clear screenshot of your GCash payment confirmation.
-                        Make sure the reference number and amount are visible in the image.
-                    </div>
-                    
-                    <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
-                        {% csrf_token %}
-                        
-                        <div class="mb-3">
-                            <label for="id_reference_number" class="form-label">GCash Reference Number</label>
-                            {{ form.reference_number }}
-                            {% if form.reference_number.errors %}
-                                <div class="invalid-feedback d-block">
-                                    {{ form.reference_number.errors.0 }}
-                                </div>
-                            {% endif %}
-                            <div class="form-text">Enter the reference number from your GCash transaction.</div>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="id_transaction_id" class="form-label">Transaction ID (Optional)</label>
-                            {{ form.transaction_id }}
-                            {% if form.transaction_id.errors %}
-                                <div class="invalid-feedback d-block">
-                                    {{ form.transaction_id.errors.0 }}
-                                </div>
-                            {% endif %}
-                            <div class="form-text">If you have a transaction ID, please provide it.</div>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="id_screenshot" class="form-label">Screenshot</label>
-                            {{ form.screenshot }}
-                            {% if form.screenshot.errors %}
-                                <div class="invalid-feedback d-block">
-                                    {{ form.screenshot.errors.0 }}
-                                </div>
-                            {% endif %}
-                            <div class="form-text">Maximum file size: 2MB. Allowed formats: JPG, JPEG, PNG</div>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="id_notes" class="form-label">Additional Notes</label>
-                            {{ form.notes }}
-                            {% if form.notes.errors %}
-                                <div class="invalid-feedback d-block">
-                                    {{ form.notes.errors.0 }}
-                                </div>
-                            {% endif %}
-                            <div class="form-text">Add any additional information about this payment.</div>
-                        </div>
-                        
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                            <a href="{% url 'billing:customer_bills' %}" class="btn btn-outline-secondary me-md-2">
-                                <i class="fas fa-arrow-left me-1"></i> Back to Bills
-                            </a>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-upload me-1"></i> Submit Proof
-                            </button>
-                        </div>
-                    </form>
-                </div>
-                <div class="card-footer bg-light">
-                    <small class="text-muted">
-                        <i class="fas fa-shield-alt me-1"></i>
-                        Your payment information is secure and will be verified by our staff.
-                    </small>
-                </div>
-            </div>
-        </div>
-    </div>
+{% load awas %}
+{% block title %}{% if form.errors %}Error: {% endif %}Upload your GCash receipt{% endblock %}
+{% block customer_content %}
+<a class="aw-back" href="{% url 'payments:payment_instructions' bill.id %}">Back to payment steps</a>
+<div class="aw-grid-main-aside">
+  <form method="post" enctype="multipart/form-data" class="aw-form" novalidate>
+    {% csrf_token %}
+    {% include 'components/error_summary.html' with form=form %}
+    <h1>Upload your GCash receipt</h1>
+    <p style="margin-top:calc(var(--space-4) * -1)">Bill for {{ bill.billing_month|date:'F Y' }} · <b class="aw-num">{{ bill.balance|peso }}</b></p>
+    {% if rejected_proof %}
+      <div class="aw-callout aw-callout-warn"><b>Your last receipt was not accepted</b>Upload a clear screenshot where the amount and reference number can be read.</div>
+    {% endif %}
+    {% include 'components/field.html' with field=form.screenshot label='Screenshot of the GCash receipt' hint='A JPG or PNG picture, up to 2 MB. The amount and reference number must be readable.' %}
+    {% include 'components/field.html' with field=form.reference_number label='GCash reference number' hint='13 digits, shown as "Ref No." on the receipt.' width='aw-w-10' %}
+    {% include 'components/field.html' with field=form.transaction_id label='Transaction ID' %}
+    {% include 'components/field.html' with field=form.notes label='Anything staff should know' %}
+    <div><button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Uploading…">Send receipt</button></div>
+  </form>
+  <aside class="aw-aside">
+    <h2>What happens next</h2>
+    <p>Staff compare your receipt with the barangay's GCash account, usually within 1 working day. You get a notice when it is accepted, and the bill shows as paid.</p>
+    <h2>Paid the wrong amount?</h2>
+    <p>Upload the receipt anyway and explain in the box. Staff will contact you.</p>
+  </aside>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-// Enable Bootstrap form validation
-(function () {
-    'use strict'
-    
-    // Fetch all the forms we want to apply custom Bootstrap validation styles to
-    var forms = document.querySelectorAll('.needs-validation')
-    
-    // Loop over them and prevent submission
-    Array.prototype.slice.call(forms)
-        .forEach(function (form) {
-            form.addEventListener('submit', function (event) {
-                if (!form.checkValidity()) {
-                    event.preventDefault()
-                    event.stopPropagation()
-                }
-                
-                form.classList.add('was-validated')
-            }, false)
-        })
-})()
-</script>
 {% endblock %}

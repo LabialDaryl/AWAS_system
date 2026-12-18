@@ -1,63 +1,41 @@
 {% extends 'base.html' %}
+{% block title %}{% if form.errors %}Error: {% endif %}Apply for a water connection{% endblock %}
 {% block content %}
-<div class="container py-4">
-  <div class="card shadow-sm">
-    <div class="card-body">
-      <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-          <h2 class="h4 mb-1">Water Connection Request</h2>
-          <p class="text-muted mb-0">Please complete the form below to request a new water connection. Fields marked with
-            <span class="text-danger">*</span> are required.</p>
-        </div>
-      </div>
-
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags }}" role="alert">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-
-      {% if form.non_field_errors %}
-        <div class="alert alert-danger" role="alert">{{ form.non_field_errors|striptags }}</div>
-      {% endif %}
-
-      <form method="post" novalidate>
+<div class="aw-wrap">
+  <div class="aw-account">
+    <div>
+      <a class="aw-back" href="{% url 'accounts:register' %}">Back</a>
+      <form method="post" class="aw-form" novalidate>
         {% csrf_token %}
-        <div class="row g-3">
-          {% for field in form.visible_fields %}
-            {% if field.name != 'agree_terms' %}
-              <div class="col-12 col-md-6">
-                <label for="{{ field.auto_id }}" class="form-label">
-                  {{ field.label }} {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
-                </label>
-                {{ field }}
-                {% if field.help_text %}
-                  <div id="{{ field.auto_id }}_help" class="form-text">{{ field.help_text }}</div>
-                {% endif %}
-                {% if field.errors %}
-                  <div class="invalid-feedback d-block" role="alert">{{ field.errors|striptags }}</div>
-                {% endif %}
-              </div>
-            {% endif %}
-          {% endfor %}
+        {% include 'components/error_summary.html' with form=form %}
+        <h1>Apply for a water connection</h1>
+        <p style="margin-top:calc(var(--space-4) * -1)">For a household or business that does not have a water meter yet. Water staff will check your request and contact you.</p>
 
-          <div class="col-12">
-            <div class="form-check">
-              {{ form.agree_terms }}
-              <label for="{{ form.agree_terms.auto_id }}" class="form-check-label ms-2">I have read the <a href="{% url 'core:privacy' %}" target="_blank">Privacy Notice</a> and agree that AWAS may use my personal data for water billing and service</label>
-              {% if form.agree_terms.errors %}
-                <div class="invalid-feedback d-block" role="alert">{{ form.agree_terms.errors|striptags }}</div>
-              {% endif %}
-            </div>
-          </div>
+        {% include 'components/field.html' with field=form.first_name width='aw-w-10' %}
+        {% include 'components/field.html' with field=form.last_name width='aw-w-10' %}
+        {% include 'components/field.html' with field=form.email %}
+        {% include 'components/field.html' with field=form.phone_number width='aw-w-10' %}
+        {% include 'components/field.html' with field=form.purok_number width='aw-w-10' %}
+        {% include 'components/field.html' with field=form.specific_address %}
+        {% include 'components/field.html' with field=form.connection_type width='aw-w-10' hint='Residential is for a home. Commercial is for a store or other business.' %}
+
+        <div class="aw-field{% if form.agree_terms.errors %} aw-field-error{% endif %}" style="max-width:560px">
+          {% for e in form.agree_terms.errors %}<span class="aw-err-msg">{{ e }}</span>{% endfor %}
+          <label class="aw-check" for="{{ form.agree_terms.id_for_label }}" style="font-weight:400">{{ form.agree_terms }}<span>I have read the <a href="{% url 'core:privacy' %}" target="_blank" rel="noopener">privacy notice</a> (opens in a new tab) and agree that AWAS may use my personal data for water billing and service.</span></label>
         </div>
 
-        <div class="d-flex gap-2 mt-4">
-          <button type="submit" class="btn btn-primary">Submit Request</button>
-          <a href="/" class="btn btn-outline-secondary">Cancel</a>
+        <div class="aw-row">
+          <button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Sending…">Send request</button>
+          <a href="{% url 'core:landing' %}">Cancel</a>
         </div>
       </form>
     </div>
+    <aside class="aw-aside">
+      <h2>What happens next</h2>
+      <p>Water staff review your request, usually within 3 working days. When it is approved you get a text message, and staff arrange the meter installation with you.</p>
+      <h2>Already have a meter?</h2>
+      <p><a href="{% url 'accounts:register' %}">Create an online account</a> with your meter number instead.</p>
+    </aside>
   </div>
 </div>
 {% endblock %}

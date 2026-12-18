@@ -1,5 +1,40 @@
 {% extends 'base.html' %}
+{% block title %}Contact the water office{% endblock %}
 {% block content %}
-<h2>Contact</h2>
-<p>For assistance, please contact your barangay water staff.</p>
+<div class="aw-wrap aw-page">
+  <div class="aw-page-head">
+    <h1>Contact the water office</h1>
+    <p>For questions about your bill, payments, a new connection or a problem with your water service.</p>
+  </div>
+  <div class="aw-grid-main-aside">
+    <div class="aw-stack">
+      <div class="aw-panel">
+        <div class="aw-panel-head"><h2>Visit or call</h2></div>
+        <div class="aw-panel-body">
+          <dl class="aw-dl aw-dl-left">
+            {% if site.office_address %}<dt>Address</dt><dd>{{ site.office_address }}</dd>{% endif %}
+            {% if site.office_hours %}<dt>Office hours</dt><dd>{{ site.office_hours }}</dd>{% endif %}
+            {% if site.office_phone %}<dt>Phone</dt><dd>{{ site.office_phone }}</dd>{% endif %}
+            {% if site.office_email %}<dt>Email</dt><dd><a href="mailto:{{ site.office_email }}">{{ site.office_email }}</a></dd>{% endif %}
+          </dl>
+        </div>
+      </div>
+      <div>
+        <h2>Report a problem online</h2>
+        <p>Signed-in customers can report no water, low pressure, a leak or a meter problem, and follow the staff's reply.</p>
+        <a class="aw-btn aw-btn-primary" href="{% url 'complaints:create_complaint' %}">Report a problem</a>
+      </div>
+      <div class="aw-callout aw-callout-warn">
+        <b>Burst pipe or major leak?</b>
+        Go to the barangay hall or call the water office right away. Do not wait for an online reply.
+      </div>
+    </div>
+    <aside class="aw-aside">
+      <h2>Before you contact us</h2>
+      <p>Have your <b>meter number</b> ready. For a payment question, also have your <b>GCash reference number</b>.</p>
+      <h2>Your data</h2>
+      <p>Read how we use your information in the <a href="{% url 'core:privacy' %}">privacy notice</a>.</p>
+    </aside>
+  </div>
+</div>
 {% endblock %}

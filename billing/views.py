@@ -72,7 +72,22 @@ def customer_dashboard(request):
             Q(target_puroks='') | Q(target_puroks__contains=str(request.user.purok_number))
         )[:5]
     
+    # The bill to act on first: the oldest one still owing, else the latest bill.
+    current_bill = unpaid_bills.order_by('billing_month').first() or (recent_bills[-1] if recent_bills else None)
+
+    # Usage chart: bar heights as a share of the highest month (CSS draws the bars).
+    peak = max((b.water_consumption for b in recent_bills), default=0) or 1
+    usage_bars = [{
+        'label': b.billing_month.strftime('%b %Y'),
+        'value': b.water_consumption,
+        'pct': int(b.water_consumption * 100 / peak),
+        'is_now': i == len(recent_bills) - 1,
+    } for i, b in enumerate(recent_bills)]
+
     context = {
+        'current_bill': current_bill,
+        'usage_bars': usage_bars,
+        'unpaid_count': unpaid_bills.count(),
         'recent_bills': recent_bills,
         'unpaid_bills': unpaid_bills,
         'water_updates': water_updates,
@@ -105,7 +120,20 @@ def bill_detail(request, bill_id):
         messages.error(request, 'You do not have permission to view this bill.')
         return redirect('billing:customer_bills')
     
-    return render(request, 'customer/bill_detail.html', {'bill': bill})
+    latest_proof = bill.payment_proofs.order_by('-submitted_at').first()
+    rejection = None
+    if latest_proof and latest_proof.status == 'rejected':
+        audit = latest_proof.audit_logs.filter(action='rejected').order_by('-timestamp').first()
+        rejection = audit.reason if audit else ''
+    payments = bill.payments.filter(
+        payment_status__in=['completed', 'success', 'refunded']
+    ).order_by('-payment_date')
+    return render(request, 'customer/bill_detail.html', {
+        'bill': bill,
+        'latest_proof': latest_proof,
+        'rejection_reason': rejection,
+        'payments': payments,
+    })
 
 
 @login_required

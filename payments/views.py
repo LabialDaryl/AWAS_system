@@ -24,6 +24,7 @@ from .forms import (OnlinePaymentForm, WalkInPaymentForm, PaymentVerificationFor
 from .gcash_service import GCashService
 from .utils import log_payment_action, get_client_ip
 from .services import complete_payment_from_proof
+from core.models import notify
 from .receipt import generate_pdf_receipt, generate_html_receipt, send_receipt_email
 from django.conf import settings
 from accounts.models import User
@@ -247,26 +248,16 @@ def payment_history(request):
         messages.error(request, 'Access denied.')
         return redirect('core:home')
     
+    # Only payments where money moved or is being checked. "Pending" records are
+    # created when the payment page opens and are not payments yet.
     payments = Payment.objects.filter(
-        customer=request.user
-    ).select_related('bill').order_by('-created_at')
-    
-    # Pagination
-    paginator = Paginator(payments, 10)  # Show 10 payments per page
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-    
-    # Get payment proofs for each payment
-    payment_proofs = {}
-    for payment in page_obj:
-        # Get proof using bill field instead of payment
-        proof = PaymentProof.objects.filter(bill=payment.bill).order_by('-submitted_at').first()
-        if proof:
-            payment_proofs[payment.id] = proof
-    
+        customer=request.user,
+        payment_status__in=['pending_verification', 'completed', 'success', 'refunded', 'failed'],
+    ).select_related('bill').order_by('-payment_date')
+
+    page_obj = Paginator(payments, 15).get_page(request.GET.get('page'))
     context = {
         'page_obj': page_obj,
-        'payment_proofs': payment_proofs,
         'title': 'My Payment History'
     }
     return render(request, 'payments/history.html', context)
@@ -307,16 +298,18 @@ def submit_payment_proof(request, bill_id):
         messages.info(request, 'This bill is already paid.')
         return redirect('billing:customer_bills')
     
-    # Check if proof already exists for this bill
-    existing_proof = PaymentProof.objects.filter(bill=bill, customer=request.user).first()
+    # One proof at a time: wait while one is being checked. After a rejection
+    # the customer may send a new proof (e.g. a clearer screenshot).
+    existing_proof = PaymentProof.objects.filter(
+        bill=bill, customer=request.user, status__in=['pending', 'verified']
+    ).first()
     if existing_proof:
         if existing_proof.status == 'pending':
-            messages.info(request, 'You have already submitted a proof for this bill. It is pending verification.')
-        elif existing_proof.status == 'verified':
-            messages.info(request, 'This bill has already been verified and paid.')
+            messages.info(request, 'You already sent a receipt for this bill. Staff are checking it, and you will get a notice when they finish.')
         else:
-            messages.info(request, 'You can submit a new proof for this bill.')
-        return redirect('billing:customer_bills')
+            messages.info(request, 'This bill has already been verified and paid.')
+        return redirect('billing:bill_detail', bill_id=bill.id)
+    rejected_proof = PaymentProof.objects.filter(bill=bill, customer=request.user, status='rejected').first()
     
     if request.method == 'POST':
         form = PaymentProofForm(request.POST, request.FILES, user=request.user, bill=bill)
@@ -342,14 +335,15 @@ def submit_payment_proof(request, bill_id):
             
             # TODO: Send notification email to customer and staff
             
-            messages.success(request, 'Your payment proof has been submitted for verification. You will be notified once it is reviewed.')
-            return redirect('billing:customer_bills')
+            messages.success(request, 'Receipt sent. Staff will check it, usually within 1 working day, and you will get a notice when it is accepted.')
+            return redirect('billing:bill_detail', bill_id=bill.id)
     else:
         form = PaymentProofForm(user=request.user, bill=bill)
     
     context = {
         'form': form,
         'bill': bill,
+        'rejected_proof': rejected_proof,
         'title': 'Submit Payment Proof'
     }
     return render(request, 'payments/submit_proof.html', context)
@@ -447,6 +441,10 @@ def verify_payment_proof(request, proof_id):
                         }
                     )
                     
+                    month = bill.billing_month.strftime('%B %Y')
+                    notify(proof.customer, 'Payment accepted',
+                           f'Your GCash payment for the {month} bill was accepted.',
+                           reverse('billing:bill_detail', args=[bill.id]))
                     messages.success(request, 'Payment proof has been verified. Bill has been marked as paid.')
                 else:
                     # Log rejection
@@ -463,7 +461,11 @@ def verify_payment_proof(request, proof_id):
                         }
                     )
                     
-                    # TODO: Send notification email to customer
+                    month = proof.bill.billing_month.strftime('%B %Y')
+                    notify(proof.customer, 'Payment receipt not accepted',
+                           f'Your GCash receipt for the {month} bill was not accepted: {reason} '
+                           'Open the bill to send a new receipt.',
+                           reverse('billing:bill_detail', args=[proof.bill.id]))
                     messages.success(request, 'Payment proof has been rejected.')
                 
                 return redirect('payments:pending_payment_proofs')

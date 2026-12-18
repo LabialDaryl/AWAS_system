@@ -1,54 +1,26 @@
-{% extends 'base.html' %}
-{% load crispy_forms_tags %}
-
-{% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0"><i class="fas fa-credit-card me-2"></i>Initiate Payment</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mb-4">
-                        <h5>Bill Details</h5>
-                        <table class="table table-bordered">
-                            <tr>
-                                <th>Billing Month:</th>
-                                <td>{{ bill.billing_month|date:"F Y" }}</td>
-                            </tr>
-                            <tr>
-                                <th>Due Date:</th>
-                                <td>{{ bill.due_date|date:"F d, Y" }}</td>
-                            </tr>
-                            <tr>
-                                <th>Total Amount:</th>
-                                <td>₱{{ bill.total_amount|floatformat:2 }}</td>
-                            </tr>
-                            <tr>
-                                <th>Balance:</th>
-                                <td class="fw-bold text-danger">₱{{ bill.balance|floatformat:2 }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <form method="post">
-                        {% csrf_token %}
-                        {{ form|crispy }}
-                        
-                        <div class="d-grid gap-2 mt-4">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fas fa-lock me-2"></i>Proceed to Payment
-                            </button>
-                            <a href="{% url 'billing:customer_bills' %}" class="btn btn-outline-secondary">
-                                Cancel
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
+{% extends 'customer/base_customer.html' %}
+{% load awas %}
+{% block title %}{% if form.errors %}Error: {% endif %}How do you want to pay?{% endblock %}
+{% block customer_content %}
+<a class="aw-back" href="{% url 'billing:bill_detail' bill.id %}">Back to the bill</a>
+<div class="aw-grid-main-aside">
+  <form method="post" class="aw-form" novalidate>
+    {% csrf_token %}
+    {% include 'components/error_summary.html' with form=form %}
+    <input type="hidden" name="amount" value="{{ bill.balance|stringformat:'s' }}">
+    <fieldset class="aw-fieldset">
+      <legend><h1>How do you want to pay?</h1></legend>
+      <p>Bill for {{ bill.billing_month|date:'F Y' }}: <b class="aw-num">{{ bill.balance|peso }}</b>, due {{ bill.due_date|date:'F j, Y' }}.</p>
+      <div class="aw-radios">
+        <label class="aw-radio" for="pm-gcash"><input type="radio" id="pm-gcash" name="payment_method" value="gcash" checked><b>GCash</b><span>Scan the barangay's QR code, then upload your receipt.</span></label>
+        <label class="aw-radio" for="pm-walk"><input type="radio" id="pm-walk" name="payment_method" value="walk_in"><b>Cash at the barangay hall</b><span>{{ site.office_hours|default:"During office hours" }}. Bring your meter number.</span></label>
+      </div>
+    </fieldset>
+    <div><button type="submit" class="aw-btn aw-btn-primary">Continue</button></div>
+  </form>
+  <aside class="aw-aside">
+    <h2>Paying more than one bill?</h2>
+    <p>Pay each bill separately, oldest first, so each one gets its own receipt.</p>
+  </aside>
 </div>
 {% endblock %}
-

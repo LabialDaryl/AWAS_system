@@ -1,60 +1,55 @@
-{% extends 'base.html' %}
-{% load static %}
+{% extends 'customer/base_customer.html' %}
+{% load static awas %}
+{% block title %}Pay with GCash{% endblock %}
+{% block customer_content %}
+<a class="aw-back" href="{% url 'billing:bill_detail' bill.id %}">Back to the bill</a>
+<div class="aw-page-head">
+  <h1>Pay with GCash</h1>
+  <p>Bill for {{ bill.billing_month|date:'F Y' }}</p>
+</div>
 
-{% block title %}GCash Payment Instructions - AWAS{% endblock %}
+<div class="aw-grid-2">
+  <div class="aw-stack">
+    <section class="aw-panel aw-stmt">
+      <div class="aw-panel-head"><h2>Amount to send</h2>{% bill_status bill %}</div>
+      <div class="aw-panel-body">
+        <strong class="aw-due-amount">{{ bill.balance|peso }}</strong>
+        <p class="aw-body-sm" style="margin:0">Send this exact amount. Due {{ bill.due_date|date:'F j, Y' }}.</p>
+      </div>
+    </section>
 
-{% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">GCash Payment Instructions</h4>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-info">
-                        <h5 class="alert-heading">Please follow these steps to complete your payment:</h5>
-                        <ol class="mb-0">
-                            <li>Open your GCash app</li>
-                            <li>Tap on "Scan QR" and scan the QR code below</li>
-                            <li>Or send payment to: <strong>+63 946 103 1234</strong> (DARYL LABIAL)</li>
-                            <li>Enter the exact amount shown on your bill</li>
-                            <li>After payment, take a screenshot of the transaction</li>
-                            <li>Click the "Submit Payment Proof" button to upload your receipt</li>
-                        </ol>
-                    </div>
+    <section aria-labelledby="steps-h">
+      <h2 id="steps-h">Steps</h2>
+      <ol style="padding-left:var(--space-6)">
+        <li>Open GCash and tap <b>Scan QR</b>, then scan the code on this page.{% if site.gcash_number %} Or use <b>Send Money</b> to <b class="aw-num">{{ site.gcash_number }}</b>.{% endif %}</li>
+        <li>Check that the name shown in GCash is <b>{{ site.gcash_name|default:"the barangay water office" }}</b>.</li>
+        <li>Enter <b class="aw-num">{{ bill.balance|peso }}</b> and send.</li>
+        <li>Take a screenshot of the GCash receipt that shows the reference number.</li>
+        <li>Come back here and upload the screenshot.</li>
+      </ol>
+      <div class="aw-row" style="margin-top:var(--space-6)">
+        <a class="aw-btn aw-btn-primary" href="{% url 'payments:submit_payment_proof' bill.id %}">I have paid: upload the receipt</a>
+      </div>
+    </section>
+  </div>
 
-                    <div class="text-center my-4">
-                        <div class="mb-3">
-                            <img src="{% static 'images/gcash.jpg' %}" alt="GCash QR Code" class="img-fluid" style="max-width: 250px;">
-                        </div>
-                        <div class="mb-4">
-                            <p class="mb-1">GCash Number: <strong>+63 946 103 2379</strong></p>
-                            <p class="mb-1">Account Name: <strong>DARYL LABIAL</strong></p>
-                        </div>
-                        
-                        <div class="d-flex justify-content-center gap-3">
-                            <a href="{% url 'payments:submit_payment_proof' bill_id=bill_id %}" class="btn btn-primary">
-                                <i class="fas fa-upload me-2"></i>Submit Payment Proof
-                            </a>
-                            <a href="{% url 'billing:customer_bills' %}" class="btn btn-outline-secondary">
-                                <i class="fas fa-arrow-left me-2"></i>Back to Bills
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="alert alert-warning mt-4">
-                        <h6><i class="fas fa-exclamation-triangle me-2"></i>Important Notes:</h6>
-                        <ul class="mb-0">
-                            <li>Payments may take up to 24 hours to be verified</li>
-                            <li>Make sure to upload the payment proof immediately after payment</li>
-                            <li>Keep a copy of your transaction details for reference</li>
-                            <li>For any issues, please contact our support team</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
+  <div class="aw-stack">
+    <section class="aw-panel">
+      <div class="aw-panel-head"><h2>Barangay GCash QR code</h2></div>
+      <div class="aw-panel-body" style="text-align:center">
+        <img src="{% static site.gcash_qr %}" alt="GCash QR code of the barangay water office" style="max-width: 260px; width:100%; border:1px solid var(--line)">
+        {% if site.gcash_name or site.gcash_number %}
+        <dl class="aw-dl" style="margin-top:var(--space-4); text-align:left">
+          {% if site.gcash_name %}<dt>Account name</dt><dd>{{ site.gcash_name }}</dd>{% endif %}
+          {% if site.gcash_number %}<dt>GCash number</dt><dd>{{ site.gcash_number }}</dd>{% endif %}
+        </dl>
+        {% endif %}
+      </div>
+    </section>
+    <div class="aw-callout">
+      <b>How long does checking take?</b>
+      Staff check receipts on working days, usually within 1 day. Your bill shows as paid after they accept it. Keep your GCash receipt until then.
     </div>
+  </div>
 </div>
 {% endblock %}

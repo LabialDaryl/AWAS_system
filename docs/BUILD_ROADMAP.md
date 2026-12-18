@@ -14,7 +14,8 @@ Durations assume 1–2 developers. Each phase ends with something working that a
 |---|---|
 | 0 Stabilise | ✅ Done (Dec 2026) |
 | 1 Foundation | ✅ Code done (Dec 2026). Waiting on: Render, Cloudflare R2 and Sentry accounts (see [DEPLOYMENT.md](DEPLOYMENT.md)) |
-| 2 Web redesign | Next |
+| 2 Web redesign | ✅ Code done (Dec 2026): public, sign-in, sign-up and customer pages rebuilt; staff pages restyled (full staff redesign in Phase 3). Waiting on: barangay seal, GCash account details, office phone/email, privacy notice details, and a test with a non-technical user |
+| 3 Staff automation | Next |
 
 ---
 

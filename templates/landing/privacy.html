@@ -1,18 +1,18 @@
 {% extends 'base.html' %}
-{% block title %}Privacy Notice{% endblock %}
+{% block title %}Privacy notice{% endblock %}
 {% block content %}
-<div class="container py-5" style="max-width: 760px;">
-  <h1 class="mb-2">Privacy Notice</h1>
-  <p class="text-muted">How AWAS collects, uses and protects your personal data, in line with the
-    Data Privacy Act of 2012 (Republic Act No. 10173) and its Implementing Rules.</p>
+<div class="aw-wrap aw-page"><div style="max-width: 720px">
+  <div class="aw-page-head"><h1>Privacy notice</h1>
+  <p>How AWAS collects, uses and protects your personal data, in line with the
+    Data Privacy Act of 2012 (Republic Act No. 10173) and its Implementing Rules.</p></div>
 
   {# TODO before launch: replace every [bracketed] item with the barangay's real details. #}
 
-  <h2 class="h4 mt-4">Who we are</h2>
-  <p>AWAS is the online service of the [Barangay name] water system. The barangay water office is the
+  <h2>Who we are</h2>
+  <p>AWAS is the online service of the {{ site.barangay }} water system. The barangay water office is the
     personal information controller for the data in AWAS.</p>
 
-  <h2 class="h4 mt-4">What we collect</h2>
+  <h2>What we collect</h2>
   <ul>
     <li>Name, email address and mobile number</li>
     <li>Purok, home address and connection type (residential or commercial)</li>
@@ -22,7 +22,7 @@
     <li>Sign-in records (date, time and IP address) kept for security</li>
   </ul>
 
-  <h2 class="h4 mt-4">Why we use it</h2>
+  <h2>Why we use it</h2>
   <ul>
     <li>To check and approve your water service account</li>
     <li>To read your meter, compute and send your monthly bill</li>
@@ -32,7 +32,7 @@
   </ul>
   <p>We do not sell your data and we do not use it for advertising.</p>
 
-  <h2 class="h4 mt-4">Who can see it</h2>
+  <h2>Who can see it</h2>
   <ul>
     <li><strong>You</strong> see only your own account, bills and payments.</li>
     <li><strong>Authorized barangay water staff</strong> see customer records only to do their work.
@@ -43,16 +43,16 @@
     <li><strong>Government authorities</strong> when the law requires it.</li>
   </ul>
 
-  <h2 class="h4 mt-4">How long we keep it</h2>
+  <h2>How long we keep it</h2>
   <p>We keep account and billing records while you are a customer and for [number] years after your
     account is closed, as required for barangay financial records. Payment screenshots are kept for
     [number] years. After that, records are deleted or anonymized.</p>
 
-  <h2 class="h4 mt-4">How we protect it</h2>
+  <h2>How we protect it</h2>
   <p>Access is limited by role and password, connections are encrypted (HTTPS), every payment action is
     recorded in an audit log, and backups are kept securely.</p>
 
-  <h2 class="h4 mt-4">Your rights</h2>
+  <h2>Your rights</h2>
   <p>Under the Data Privacy Act you have the right to:</p>
   <ul>
     <li>be informed about how your data is used;</li>
@@ -64,11 +64,12 @@
     <li>file a complaint with the National Privacy Commission (privacy.gov.ph).</li>
   </ul>
 
-  <h2 class="h4 mt-4">Contact our Data Protection Officer</h2>
+  <h2>Contact our Data Protection Officer</h2>
   <p>[Name of Data Protection Officer]<br>
-    [Barangay water office address]<br>
+    {{ site.office_address|default:"[Barangay water office address]" }}<br>
     [Email address] · [Phone number]</p>
 
-  <p class="text-muted small mt-4">Last updated: [date]</p>
+  <p class="aw-body-sm aw-muted">Last updated: [date]</p>
+</div>
 </div>
 {% endblock %}
