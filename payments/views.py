@@ -24,7 +24,7 @@ from .forms import (OnlinePaymentForm, WalkInPaymentForm, PaymentVerificationFor
 from .gcash_service import GCashService
 from .utils import log_payment_action, get_client_ip
 from .services import complete_payment_from_proof
-from core.models import notify
+from billing import notices
 from .receipt import generate_pdf_receipt, generate_html_receipt, send_receipt_email
 from django.conf import settings
 from accounts.models import User
@@ -441,10 +441,8 @@ def verify_payment_proof(request, proof_id):
                         }
                     )
                     
-                    month = bill.billing_month.strftime('%B %Y')
-                    notify(proof.customer, 'Payment accepted',
-                           f'Your GCash payment for the {month} bill was accepted.',
-                           reverse('billing:bill_detail', args=[bill.id]))
+                    bill.refresh_from_db()
+                    notices.payment_accepted(bill, payment.amount)
                     messages.success(request, 'Payment proof has been verified. Bill has been marked as paid.')
                 else:
                     # Log rejection
@@ -461,11 +459,7 @@ def verify_payment_proof(request, proof_id):
                         }
                     )
                     
-                    month = proof.bill.billing_month.strftime('%B %Y')
-                    notify(proof.customer, 'Payment receipt not accepted',
-                           f'Your GCash receipt for the {month} bill was not accepted: {reason} '
-                           'Open the bill to send a new receipt.',
-                           reverse('billing:bill_detail', args=[proof.bill.id]))
+                    notices.payment_rejected(proof.bill, reason)
                     messages.success(request, 'Payment proof has been rejected.')
                 
                 return redirect('payments:pending_payment_proofs')
@@ -476,7 +470,12 @@ def verify_payment_proof(request, proof_id):
         'form': form,
         'proof': proof,
         'bill': proof.bill,
-        'title': 'Verify Payment Proof'
+        # The same GCash reference on another receipt usually means a reused screenshot
+        'same_reference': PaymentProof.objects.filter(reference_number__iexact=proof.reference_number.strip())
+                                              .exclude(pk=proof.pk).select_related('customer', 'bill'),
+        'earlier_proofs': PaymentProof.objects.filter(bill=proof.bill).exclude(pk=proof.pk)
+                                              .prefetch_related('audit_logs'),
+        'title': 'Check a GCash receipt'
     }
     return render(request, 'payments/staff/verify_proof.html', context)
 
@@ -596,6 +595,11 @@ def admin_override_proof(request, proof_id):
                 }
             )
         
+        bill.refresh_from_db()
+        if action == 'verified':
+            notices.payment_accepted(bill, payment.amount)
+        else:
+            notices.payment_rejected(bill, reason)
         messages.success(request, f'Payment proof has been {action} by admin override.')
     
     return redirect('payments:payment_proof_audit_logs')
@@ -1193,8 +1197,10 @@ def record_walk_in_payment(request, bill_id):
             # Log action
             log_payment_action(payment, 'payment_completed', request.user, request)
             
-            # Send receipt
+            # Send receipt (by email), and tell the customer in the app and by SMS
             send_receipt_email(payment)
+            bill.refresh_from_db()
+            notices.payment_accepted(bill, payment.amount, email=False)
             
             messages.success(request, 'Payment recorded successfully.')
             return redirect(f"{reverse('payments:staff_payment_list')}?highlight={payment.payment_id}")

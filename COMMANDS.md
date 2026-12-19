@@ -139,15 +139,24 @@ python manage.py collectstatic --noinput
 
 ---
 
-## 10. Daily Data Check
+## 10. Daily Job and Data Check
 
 ```powershell
+# Once a day (Task Scheduler, 7 AM): mark overdue bills, send due-soon and disconnection reminders
+python manage.py daily_tasks
+
+# See what it would do, without changing or sending anything
+python manage.py daily_tasks --dry-run
+
 # Report problems between bills, payments and statuses (changes nothing)
 python manage.py check_billing_data
 
-# Fix the safe problems; run once a day so bills turn overdue on time
+# Fix the safe problems
 python manage.py check_billing_data --fix
 ```
+
+Monthly billing from a spreadsheet is on the staff page **Monthly billing** (`/billing/staff/monthly-billing/`).
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#7-daily-jobs) for scheduling and SMS/email settings.
 
 ## 11. Database Backup
 

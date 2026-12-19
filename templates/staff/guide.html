@@ -1,0 +1,64 @@
+{% extends 'staff/base_staff.html' %}
+{% block title %}Staff guide{% endblock %}
+{% block staff_content %}
+<div style="max-width: 760px">
+<div class="aw-page-head aw-row" style="justify-content:space-between; align-items:flex-end">
+  <div><h1>Staff guide</h1><p>The everyday tasks, step by step. Print this page and keep it at the desk.</p></div>
+  <button type="button" class="aw-btn aw-btn-secondary aw-no-print" onclick="window.print()">Print this guide</button>
+</div>
+
+<h2>Bill a purok for the month</h2>
+<ol>
+  <li>Open <b>Monthly billing</b> in the menu, or press <b>Bill a purok from a spreadsheet</b> on Staff home.</li>
+  <li>In <b>Step 1</b>, choose the month and the purok, then press <b>Download sheet</b>.</li>
+  <li>Type each meter's number in the yellow column, <b>This month's reading</b>. Leave it empty if you could not read a meter.</li>
+  <li>Save the file. In <b>Step 2</b>, choose the same month and purok, choose the file, and press <b>Check the sheet</b>.</li>
+  <li>Read the results. <span class="aw-tag aw-tag-paid">Ready</span> rows are fine. Look again at <span class="aw-tag aw-tag-due">Check this</span> rows. <span class="aw-tag aw-tag-overdue">Cannot bill</span> rows are left out; the message says why.</li>
+  <li>Press <b>Create bills</b>. Each customer gets a text message and an email.</li>
+  <li>Made a mistake? Open the sheet again within 24 hours and press <b>Undo</b>, then upload a corrected sheet. Undo is not possible once a customer has paid; fix that bill on its own instead.</li>
+</ol>
+
+<h2>Check a GCash receipt</h2>
+<ol>
+  <li>Open <b>GCash proofs to check</b>.</li>
+  <li>Open the barangay's GCash account and find a payment with the same <b>reference number</b> and <b>amount</b>.</li>
+  <li>If it is there, press <b>Verify</b>. If not, press <b>Reject</b> and write the reason in plain words, for example "We cannot find this reference number in GCash."</li>
+  <li>The customer is told either way.</li>
+</ol>
+
+<h2>Record a cash payment</h2>
+<ol>
+  <li>Open <b>Payments</b>, or press <b>Record a cash payment</b> on Staff home.</li>
+  <li>Search for the customer by name or meter number and pick the bill.</li>
+  <li>Type the amount received and save. Give the customer the official receipt.</li>
+</ol>
+
+<h2>Approve a new member</h2>
+<ol>
+  <li>Open <b>New member requests</b>.</li>
+  <li>Check the name, purok and meter number against the office records.</li>
+  <li>Press <b>Approve</b> or <b>Reject</b>. The person gets a text message.</li>
+</ol>
+
+<h2>Reply to a request or complaint</h2>
+<ol>
+  <li>Open <b>Requests and complaints</b>.</li>
+  <li>Set the status (<b>In progress</b> or <b>Resolved</b>) and write what will happen next.</li>
+  <li>The customer is told that you replied.</li>
+</ol>
+
+<h2>Things AWAS does by itself every morning</h2>
+<ul>
+  <li>Marks unpaid bills <b>overdue</b> after the due date.</li>
+  <li>Reminds customers {{ due_days }} day{{ due_days|pluralize }} before a bill is due.</li>
+  <li>Warns customers {{ cut_days }} day{{ cut_days|pluralize }} before the disconnection date.</li>
+</ul>
+
+<h2>Keep customer data private</h2>
+<ul>
+  <li>Look up a customer only to do your work. Do not share names, addresses or bills with other people.</li>
+  <li>Never share your password. Sign out on shared computers.</li>
+  <li>If a customer asks for their data or a correction, write it down and tell the administrator.</li>
+</ul>
+</div>
+{% endblock %}

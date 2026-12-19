@@ -168,3 +168,48 @@ class WaterUpdateForm(forms.ModelForm):
                     self.add_error('target_puroks', 'Puroks must be numbers separated by commas, e.g., 1,2,3.')
                 cleaned['target_puroks'] = ','.join(parts)
         return cleaned
+
+
+class BillingBatchForm(forms.Form):
+    """Month, purok and dates for a reading sheet; optionally the filled-in file."""
+    billing_month = forms.CharField(
+        label='Month to bill', widget=forms.TextInput(attrs={'type': 'month'}),
+        help_text='The month the meters were read for.')
+    purok = forms.TypedChoiceField(
+        label='Purok', coerce=int, empty_value=None, required=False,
+        help_text='Choose one purok to work through the barangay one area at a time.')
+    due_date = forms.DateField(
+        label='Due date', required=False, widget=forms.DateInput(attrs={'type': 'date'}),
+        help_text='Leave empty to use the 15th of the next month.')
+    disconnection_date = forms.DateField(
+        label='Disconnection date', required=False, widget=forms.DateInput(attrs={'type': 'date'}),
+        help_text='Leave empty to use 7 days after the due date.')
+    sheet = forms.FileField(
+        label='Filled-in reading sheet',
+        help_text='The Excel file (.xlsx) with this month\'s readings typed in.')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.conf import settings
+        self.fields['purok'].choices = [('', 'All puroks')] + list(settings.PUROK_CHOICES)
+
+    def clean_billing_month(self):
+        from datetime import date
+        value = self.cleaned_data['billing_month'].strip()
+        try:
+            year, month = (int(part) for part in value.split('-')[:2])
+            return date(year, month, 1)
+        except (ValueError, TypeError):
+            raise forms.ValidationError('Choose the month, for example December 2026.')
+
+    def clean(self):
+        from .batches import default_dates
+        cleaned = super().clean()
+        month = cleaned.get('billing_month')
+        if month:
+            due, disconnect = default_dates(month)
+            cleaned['due_date'] = cleaned.get('due_date') or due
+            if not cleaned.get('disconnection_date'):
+                cleaned['disconnection_date'] = cleaned['due_date'] + (disconnect - due)
+            check_bill_dates(self, month, cleaned['due_date'], cleaned['disconnection_date'])
+        return cleaned

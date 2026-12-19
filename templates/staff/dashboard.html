@@ -1,133 +1,95 @@
 {% extends 'staff/base_staff.html' %}
+{% load awas %}
+{% block title %}Staff home{% endblock %}
 {% block staff_content %}
-<h2>Staff Dashboard</h2>
-<div class="row g-3">
-  <div class="col-md-3">
-    <div class="card text-center p-3 bg-primary text-white">
-      <div>Total Customers</div>
-      <h3 class="mb-0">{{ total_customers }}</h3>
-    </div>
-  </div>
-  <div class="col-md-3">
-    <div class="card text-center p-3 bg-success text-white">
-      <div>Active</div>
-      <h3 class="mb-0">{{ active_customers }}</h3>
-    </div>
-  </div>
-  <div class="col-md-3">
-    <div class="card text-center p-3 bg-warning text-white">
-      <div>Unpaid Bills</div>
-      <h3 class="mb-0">{{ unpaid_bills }}</h3>
-    </div>
-  </div>
-  <div class="col-md-3">
-    <div class="card text-center p-3 bg-info text-white">
-      <div>Pending Requests</div>
-      <h3 class="mb-0">{{ pending_requests }}</h3>
-    </div>
-  </div>
-</div>
-<div class="mt-4">
-  <a class="btn btn-primary" href="/billing/staff/bills/create/">Create Bill</a>
-  <a class="btn btn-outline-primary" href="/billing/staff/customers/">Customers</a>
-  <a class="btn btn-outline-primary" href="/billing/staff/membership-requests/">Membership Requests</a>
+<div class="aw-page-head">
+  <h1>Good day, {{ user.first_name|default:user.username }}</h1>
+  <p>{% now 'l, F j' %}. {% if waiting %}Here is what needs doing.{% else %}Nothing is waiting for you right now.{% endif %}</p>
 </div>
 
-<div class="card mt-3">
-  <div class="card-header">Per-Purok Overview (Current Month)</div>
-  <div class="table-responsive">
-    <table class="table table-striped mb-0">
-      <thead>
-        <tr>
-          <th>Purok</th>
-          <th>Total Customers</th>
-          <th>Active</th>
-          <th>Suspended</th>
-          <th>Paid Bills</th>
-          <th>Unpaid Bills</th>
-          <th>With Bill</th>
-          <th>Without Bill</th>
-          <th>Revenue</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for s in purok_stats %}
-          <tr>
-            <td>
-              <a href="/billing/staff/customers/?purok={{ s.purok }}" class="text-decoration-none">Purok {{ s.purok }}</a>
-            </td>
-            <td><span class="badge bg-dark">{{ s.total_customers }}</span></td>
-            <td><span class="badge bg-success">{{ s.active_customers }}</span></td>
-            <td><span class="badge bg-danger">{{ s.suspended_customers }}</span></td>
-            <td><span class="badge bg-success">{{ s.paid_bills }}</span></td>
-            <td><span class="badge bg-warning text-dark">{{ s.unpaid_bills }}</span></td>
-            <td><span class="badge bg-primary">{{ s.with_bill }}</span></td>
-            <td><span class="badge bg-secondary">{{ s.without_bill }}</span></td>
-            <td>₱{{ s.revenue }}</td>
-          </tr>
+<div class="aw-grid-main-aside">
+  <div class="aw-stack">
+    <section aria-labelledby="today-h">
+      <h2 id="today-h">Today's work</h2>
+      {% if waiting %}
+      <ul class="aw-tasks">
+        {% for t in waiting %}
+        <li class="aw-task">
+          <a href="{{ t.url }}">{{ t.label }}</a>
+          <p>{{ t.hint }}</p>
+          <span class="aw-tag {% if forloop.first %}aw-tag-due{% else %}aw-tag-info{% endif %}" style="font-size:17px; padding:4px 12px">{{ t.count }}</span>
+        </li>
         {% endfor %}
+      </ul>
+      {% else %}
+      <div class="aw-callout aw-callout-ok"><b>All done</b>No receipts, requests or sheets are waiting.</div>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="quick-h">
+      <h2 id="quick-h" class="aw-h3">Start something</h2>
+      <div class="aw-row">
+        <a class="aw-btn aw-btn-primary" href="{% url 'billing:monthly_billing' %}">Bill a purok from a spreadsheet</a>
+        <a class="aw-btn aw-btn-secondary" href="{% url 'payments:staff_walk_in_create' %}">Record a cash payment</a>
+        <a class="aw-btn aw-btn-secondary" href="{% url 'billing:create_water_update' %}">Post an advisory</a>
+      </div>
+    </section>
+
+  </div>
+
+  <aside class="aw-stack">
+    <section class="aw-panel">
+      <div class="aw-panel-head"><h2>Overdue bills</h2></div>
+      <div class="aw-panel-body">
+        <strong class="aw-due-amount" style="font-size:32px; line-height:40px">{{ overdue_amount|peso }}</strong>
+        <p class="aw-body-sm" style="margin:0">{{ overdue_count }} bill{{ overdue_count|pluralize }} past the due date. Customers get reminders automatically.</p>
+      </div>
+    </section>
+    {% if recent_batches %}
+    <section class="aw-aside">
+      <h2>Recent reading sheets</h2>
+      <ul class="ch-list">
+        {% for b in recent_batches %}<li><a href="{% url 'billing:billing_batch' b.id %}">{{ b.billing_month|date:'F Y' }} · {% if b.purok_number %}Purok {{ b.purok_number }}{% else %}All{% endif %}</a> {{ b.get_status_display }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <section class="aw-aside">
+      <h2>Not sure how?</h2>
+      <p><a href="{% url 'billing:staff_guide' %}">Open the staff guide</a>. It shows each task step by step, and you can print it.</p>
+      <p><a href="{% url 'billing:staff_activities' %}">See everything that happened recently</a></p>
+    </section>
+  </aside>
+</div>
+<section aria-labelledby="month-h" style="margin-top:var(--space-8)">
+  <h2 id="month-h" class="aw-h3">{{ month|date:'F Y' }} by purok</h2>
+  <div class="aw-table-wrap">
+    <table class="aw-table">
+      <thead><tr>
+        <th scope="col">Purok</th><th scope="col" class="aw-num">Customers</th><th scope="col" class="aw-num">Billed</th>
+        <th scope="col" class="aw-num">Not billed</th><th scope="col" class="aw-num">Paid</th><th scope="col" class="aw-num">Still owing</th>
+        <th scope="col" class="aw-num">Billed amount</th><th scope="col" class="aw-num">Collected</th>
+      </tr></thead>
+      <tbody>
+        {% for p in purok_stats %}
+        <tr>
+          <td style="white-space:nowrap">{% if p.purok %}<a href="{% url 'billing:customer_list' %}?purok={{ p.purok }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}</td>
+          <td class="aw-num">{{ p.customers }}</td>
+          <td class="aw-num">{{ p.billed }}</td>
+          <td class="aw-num">{% if p.not_billed and p.purok %}<a href="{% url 'billing:monthly_billing' %}?purok={{ p.purok }}">{{ p.not_billed }}</a>{% else %}{{ p.not_billed }}{% endif %}</td>
+          <td class="aw-num">{{ p.paid }}</td>
+          <td class="aw-num">{{ p.owing }}</td>
+          <td class="aw-num">{{ p.billed_amount|peso }}</td>
+          <td class="aw-num">{{ p.collected|peso }}</td>
+        </tr>
+        {% endfor %}
+        <tr style="font-weight:700">
+          <td>All</td><td class="aw-num">{{ totals.customers }}</td><td class="aw-num">{{ totals.billed }}</td>
+          <td class="aw-num">{{ totals.not_billed }}</td><td class="aw-num">{{ totals.paid }}</td><td class="aw-num">{{ totals.owing }}</td>
+          <td class="aw-num">{{ totals.billed_amount|peso }}</td><td class="aw-num">{{ totals.collected|peso }}</td>
+        </tr>
       </tbody>
     </table>
   </div>
-  <div class="card-body small text-muted">Covers bills where billing month is the current month.</div>
-</div>
-
-<div class="card mt-3">
-  <div class="card-header">Recent Activities</div>
-  <ul class="list-group list-group-flush">
-    {% for a in recent_activities %}
-      <li class="list-group-item d-flex justify-content-between align-items-center">
-        <div>
-          {% if a.type == 'payment' %}
-            <span class="badge bg-success me-2">Payment</span>
-          {% elif a.type == 'bill' %}
-            <span class="badge bg-primary me-2">Bill</span>
-          {% else %}
-            <span class="badge bg-secondary me-2">{{ a.type|capfirst }}</span>
-          {% endif %}
-          <span class="fw-semibold">{{ a.title }}</span>
-          <div class="small text-muted">{{ a.desc }}</div>
-        </div>
-        <div class="text-end">
-          <div class="small text-muted">{{ a.when|date:'M d, Y H:i' }}</div>
-          <a href="{{ a.url }}" class="btn btn-sm btn-outline-secondary mt-1">View</a>
-        </div>
-      </li>
-    {% empty %}
-      <li class="list-group-item">No recent activity.</li>
-    {% endfor %}
-  </ul>
-  <div class="card-body d-flex justify-content-between align-items-center">
-    <span class="small text-muted">Latest payments, bills, complaints and membership events.</span>
-    <a href="#" class="btn btn-sm btn-outline-primary">View all activity</a>
-  </div>
-  </div>
-
-<div class="card mt-3">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <span>Water Updates</span>
-    <div>
-      <a class="btn btn-sm btn-outline-secondary me-2" href="/billing/staff/water-updates/">Manage</a>
-      <a class="btn btn-sm btn-primary" href="/billing/staff/water-updates/create/">Create Update</a>
-    </div>
-  </div>
-  <ul class="list-group list-group-flush">
-    {% for u in recent_water_updates %}
-      <li class="list-group-item d-flex justify-content-between align-items-center">
-        <div>
-          <span class="badge bg-info text-dark me-2">{{ u.update_type }}</span>
-          {% if u.title %}<span class="fw-semibold">{{ u.title }}</span>{% else %}<span class="fw-semibold">{{ u.update_type }}</span>{% endif %}
-          <div class="small text-muted">{{ u.posted_at|date:'M d, Y H:i' }} • Priority: {{ u.get_priority_display }}</div>
-          <div class="mt-1 small text-muted">{% if u.target_puroks %}Puroks: {{ u.target_puroks }}{% else %}All Puroks{% endif %}</div>
-        </div>
-        <div>
-          <a class="btn btn-sm btn-outline-secondary" href="/billing/staff/water-updates/{{ u.id }}/edit/">Edit</a>
-        </div>
-      </li>
-    {% empty %}
-      <li class="list-group-item">No water updates yet.</li>
-    {% endfor %}
-  </ul>
-</div>
-
+  <p class="aw-body-sm aw-muted">Counts approved, active customers only. "Not billed" links to monthly billing for that purok.</p>
+</section>
 {% endblock %}

@@ -173,6 +173,10 @@ EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='AWAS Water Service <no-reply@localhost>')
+
+# Public address of the site, used for links in SMS and email (no trailing slash)
+SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
 
 # Payment Gateway Settings
 GCASH_API_KEY = config('GCASH_API_KEY', default='')

@@ -1,0 +1,70 @@
+{% extends 'staff/base_staff.html' %}
+{% load awas %}
+{% block title %}{% if form.errors %}Error: {% endif %}Monthly billing{% endblock %}
+{% block staff_content %}
+<div class="aw-page-head">
+  <h1>Monthly billing</h1>
+  <p>Bill a whole purok from one spreadsheet. Nothing is billed until you have seen the check results and pressed "Create bills".
+    {% if to_bill_count %}<b>{{ to_bill_count }} customer{{ to_bill_count|pluralize }}</b> {{ to_bill_count|pluralize:"has,have" }} no bill yet for {{ this_month|date:'F Y' }}.{% endif %}</p>
+</div>
+
+<div class="aw-stack" style="max-width: 760px">
+  <section class="aw-panel" aria-labelledby="step1-h">
+    <div class="aw-panel-head"><h2 id="step1-h">Step 1. Download the reading sheet</h2></div>
+    <div class="aw-panel-body">
+      <p class="aw-body-sm">The sheet lists every customer to bill, with their meter number and last reading. Print it for the meter reader, or type the readings straight into it.</p>
+      <form method="get" action="{% url 'billing:download_reading_sheet' %}" class="aw-form" data-aw-allow-resubmit>
+        <div class="aw-row" style="align-items:flex-end">
+          <div class="aw-field"><label for="dl-month">Month to bill</label><input type="month" id="dl-month" name="billing_month" value="{{ form.billing_month.value|default:'' }}" required></div>
+          <div class="aw-field"><label for="dl-purok">Purok</label>
+            <select id="dl-purok" name="purok">{% for value, label in form.fields.purok.choices %}<option value="{{ value }}"{% if form.purok.value|stringformat:'s' == value|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+          <button type="submit" class="aw-btn aw-btn-secondary">Download sheet (Excel)</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="aw-panel" aria-labelledby="step2-h">
+    <div class="aw-panel-head"><h2 id="step2-h">Step 2. Upload the filled-in sheet</h2></div>
+    <div class="aw-panel-body">
+      <form method="post" enctype="multipart/form-data" class="aw-form" novalidate>
+        {% csrf_token %}
+        {% include 'components/error_summary.html' with form=form %}
+        <div class="aw-row" style="align-items:flex-start">
+          {% include 'components/field.html' with field=form.billing_month %}
+          {% include 'components/field.html' with field=form.purok %}
+        </div>
+        <details class="aw-details"{% if form.due_date.errors or form.disconnection_date.errors %} open{% endif %}>
+          <summary>Change the due date or disconnection date</summary>
+          <div class="aw-form" style="margin-top:var(--space-4)">
+            {% include 'components/field.html' with field=form.due_date %}
+            {% include 'components/field.html' with field=form.disconnection_date %}
+          </div>
+        </details>
+        {% include 'components/field.html' with field=form.sheet %}
+        <div><button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Checking the sheet…">Check the sheet</button></div>
+        <p class="aw-body-sm aw-muted" style="margin:0">Checking does not bill anyone. You see every row first.</p>
+      </form>
+    </div>
+  </section>
+
+  {% if recent_batches %}
+  <section aria-labelledby="recent-h">
+    <h2 id="recent-h" class="aw-h3">Recent sheets</h2>
+    <table class="aw-table">
+      <thead><tr><th scope="col">Month</th><th scope="col">Purok</th><th scope="col">Uploaded</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        {% for b in recent_batches %}
+        <tr>
+          <td><a href="{% url 'billing:billing_batch' b.id %}">{{ b.billing_month|date:'F Y' }}</a></td>
+          <td>{{ b.purok_number|default:"All" }}</td>
+          <td>{{ b.created_at|date:'M j, g:i A' }}{% if b.created_by %} · {{ b.created_by.get_full_name|default:b.created_by.username }}{% endif %}</td>
+          <td>{% if b.status == 'submitted' %}<span class="aw-tag aw-tag-paid">Bills created</span>{% elif b.status == 'draft' %}<span class="aw-tag aw-tag-due">Waiting for you</span>{% else %}<span class="aw-tag aw-tag-neutral">{{ b.get_status_display }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

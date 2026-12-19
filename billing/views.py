@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.db.models import Q, Sum, Count
 from datetime import datetime, timedelta
 from django.http import HttpResponse
+from django.urls import reverse
 from django.core.paginator import Paginator
 import csv
 from urllib.parse import urlencode
@@ -14,6 +15,7 @@ from accounts.membership import approve_request, reject_request
 from complaints.models import Complaint
 from payments.models import Payment
 from .models import Bill, WaterUpdate
+from . import notices
 from .forms import BillCreateForm, BillUpdateForm, BillFilterForm, WaterUpdateForm
 
 
@@ -138,137 +140,81 @@ def bill_detail(request, bill_id):
 
 @login_required
 def staff_dashboard(request):
-    """Staff dashboard view"""
+    """Staff home: today's work first, then this month's billing by purok."""
     if not request.user.is_staff_member:
         messages.error(request, 'Access denied.')
         return redirect('billing:customer_dashboard')
-    
-    # Statistics
-    total_customers = User.objects.filter(user_type='customer', is_active=True).count()
-    active_customers = User.objects.filter(
-        user_type='customer', 
-        is_active=True, 
-        is_suspended=False
-    ).count()
-    suspended_customers = User.objects.filter(
-        user_type='customer', 
-        is_suspended=True
-    ).count()
-    
-    # Bills statistics
-    current_month = timezone.now().date().replace(day=1)
-    next_month = (current_month + timedelta(days=32)).replace(day=1)
-    unpaid_bills = Bill.objects.filter(payment_status='unpaid').count()
-    overdue_bills = Bill.objects.filter(is_overdue=True).count()
-    
-    # Pending membership requests
-    pending_requests = MembershipRequest.objects.filter(status='pending').count()
-    
-    # Recent bills
-    recent_bills = Bill.objects.all().order_by('-created_at')[:10]
 
-    # Recent payments (including walk-ins)
-    recent_payments = Payment.objects.select_related('customer', 'bill').order_by('-payment_date')[:10]
+    from django.conf import settings as conf
+    from payments.models import PaymentProof
+    from .batches import billable_customers
+    from .models import BillingBatch
 
-    # Build unified recent activities
-    activities = []
-    for p in recent_payments:
-        activities.append({
-            'when': p.payment_date,
-            'type': 'payment',
-            'title': f"Payment {p.reference_number} ({p.get_payment_status_display()})",
-            'desc': f"₱{p.amount} • {p.customer.get_full_name()} • {p.bill.billing_month.strftime('%b %Y')}",
-            'url': "/payments/staff/payments/",
-        })
-    for b in recent_bills:
-        activities.append({
-            'when': b.created_at,
-            'type': 'bill',
-            'title': f"Bill generated for {b.customer.get_full_name()} — {b.billing_month.strftime('%b %Y')}",
-            'desc': f"Total ₱{b.total_amount} • Status: {b.get_payment_status_display()}",
-            'url': f"/billing/staff/bills/{b.id}/edit/",
-        })
-    # Recent complaints
-    recent_complaints = Complaint.objects.select_related('customer').order_by('-updated_at')[:10]
-    for c in recent_complaints:
-        activities.append({
-            'when': c.updated_at,
-            'type': 'complaint',
-            'title': f"{c.get_type_display()} — {c.subject}",
-            'desc': f"{c.customer.get_full_name()} • Status: {c.get_status_display()} • Priority: {c.get_priority_display()}",
-            'url': f"/billing/staff/complaints/",
-        })
-    # Recent membership requests processed
-    recent_membership = MembershipRequest.objects.order_by('-processed_date', '-request_date')[:10]
-    for mr in recent_membership:
-        activities.append({
-            'when': mr.processed_date or mr.request_date,
-            'type': 'membership',
-            'title': f"Membership {mr.get_status_display()} — {mr.first_name} {mr.last_name}",
-            'desc': f"Requested: {mr.request_date.strftime('%Y-%m-%d')}" + (f" • By: {mr.processed_by.get_full_name()}" if mr.processed_by else ''),
-            'url': f"/billing/staff/membership-requests/",
-        })
+    month = timezone.localdate().replace(day=1)
+    customers = billable_customers()
+    to_bill = customers.exclude(bills__billing_month=month).count()
 
-    # Recent water updates (include in unified activities)
-    for u in WaterUpdate.objects.order_by('-posted_at')[:10]:
-        activities.append({
-            'when': u.posted_at,
-            'type': 'update',
-            'title': f"{u.update_type}",
-            'desc': f"Priority: {u.get_priority_display()}" + (f" • Puroks: {u.target_puroks}" if u.target_puroks else " • All Puroks"),
-            'url': "/billing/staff/water-updates/",
-        })
+    tasks = [
+        {'count': PaymentProof.objects.filter(status='pending').count(),
+         'label': 'GCash receipts to check', 'url': reverse('payments:pending_payment_proofs'),
+         'hint': 'Compare each receipt with the GCash account, then accept or reject it.'},
+        {'count': BillingBatch.objects.filter(status='draft').count(),
+         'label': 'Checked reading sheets waiting for you', 'url': reverse('billing:monthly_billing'),
+         'hint': 'Open the sheet, look at the results and create the bills.'},
+        {'count': MembershipRequest.objects.filter(status='pending').count(),
+         'label': 'New member requests', 'url': reverse('billing:membership_requests'),
+         'hint': 'Check the details with your records, then approve or reject.'},
+        {'count': Complaint.objects.filter(status='open').count(),
+         'label': 'Requests and complaints with no reply', 'url': reverse('billing:staff_complaints'),
+         'hint': 'Reply so the customer knows what happens next.'},
+        {'count': to_bill,
+         'label': f'Customers not yet billed for {month:%B}', 'url': reverse('billing:monthly_billing'),
+         'hint': 'Download the reading sheet for a purok, fill it in and upload it.'},
+    ]
+    waiting = [t for t in tasks if t['count']]
 
-    activities.sort(key=lambda x: x['when'], reverse=True)
-    recent_activities = activities[:3]
-
-    # Recent water updates for quick view
-    recent_water_updates = WaterUpdate.objects.order_by('-posted_at')[:5]
-    
-    # Per-purok stats (1..8)
-    purok_stats = []
-    for purok in range(1, 9):
-        customers_qs = User.objects.filter(user_type='customer', purok_number=purok)
-        total_cust = customers_qs.count()
-        active_cust = customers_qs.filter(is_active=True, is_suspended=False).count()
-        suspended_cust = customers_qs.filter(is_suspended=True).count()
-
-        bills_qs = Bill.objects.filter(
-            customer__in=customers_qs,
-            billing_month__gte=current_month,
-            billing_month__lt=next_month
-        )
-        paid_bills = bills_qs.filter(payment_status='paid').count()
-        unpaid_bills_cnt = bills_qs.exclude(payment_status='paid').count()
-        cust_with_bill = bills_qs.values('customer').distinct().count()
-        cust_without_bill = max(total_cust - cust_with_bill, 0)
-        revenue = bills_qs.aggregate(total_paid=Sum('amount_paid'))['total_paid'] or 0
-
-        purok_stats.append({
-            'purok': purok,
-            'total_customers': total_cust,
-            'active_customers': active_cust,
-            'suspended_customers': suspended_cust,
-            'paid_bills': paid_bills,
-            'unpaid_bills': unpaid_bills_cnt,
-            'with_bill': cust_with_bill,
-            'without_bill': cust_without_bill,
-            'revenue': revenue,
-        })
+    # This month by purok (a few grouped queries instead of several per purok)
+    per_purok = {n: {'purok': n, 'label': label, 'customers': 0, 'billed': 0, 'paid': 0,
+                     'owing': 0, 'billed_amount': 0, 'collected': 0}
+                 for n, label in conf.PUROK_CHOICES}
+    for row in customers.order_by().values('purok_number').annotate(n=Count('id')):
+        if row['purok_number'] in per_purok:
+            per_purok[row['purok_number']]['customers'] = row['n']
+    month_bills = Bill.objects.filter(billing_month=month, customer__in=customers)
+    for row in month_bills.order_by().values('customer__purok_number').annotate(
+            n=Count('id'), paid=Count('id', filter=Q(payment_status='paid')),
+            amount=Sum('total_amount'), collected=Sum('amount_paid')):
+        stats = per_purok.get(row['customer__purok_number'])
+        if stats:
+            stats.update(billed=row['n'], paid=row['paid'], owing=row['n'] - row['paid'],
+                         billed_amount=row['amount'] or 0, collected=row['collected'] or 0)
+    no_purok = {'purok': None, 'label': 'No purok set', 'customers': customers.filter(purok_number__isnull=True).count(),
+                'billed': 0, 'paid': 0, 'owing': 0, 'billed_amount': 0, 'collected': 0}
+    if no_purok['customers']:
+        nb = month_bills.filter(customer__purok_number__isnull=True)
+        no_purok.update(billed=nb.count(), paid=nb.filter(payment_status='paid').count(),
+                        billed_amount=nb.aggregate(t=Sum('total_amount'))['t'] or 0,
+                        collected=nb.aggregate(t=Sum('amount_paid'))['t'] or 0)
+        no_purok['owing'] = no_purok['billed'] - no_purok['paid']
+        per_purok[None] = no_purok
+    purok_stats = list(per_purok.values())
+    for stats in purok_stats:
+        stats['not_billed'] = max(stats['customers'] - stats['billed'], 0)
+    totals = {key: sum(st[key] for st in purok_stats)
+              for key in ('customers', 'billed', 'not_billed', 'paid', 'owing', 'billed_amount', 'collected')}
 
     context = {
-        'total_customers': total_customers,
-        'active_customers': active_customers,
-        'suspended_customers': suspended_customers,
-        'unpaid_bills': unpaid_bills,
-        'overdue_bills': overdue_bills,
-        'pending_requests': pending_requests,
-        'recent_bills': recent_bills,
-        'recent_activities': recent_activities,
+        'tasks': tasks,
+        'waiting': waiting,
+        'month': month,
         'purok_stats': purok_stats,
-        'recent_water_updates': recent_water_updates,
+        'totals': totals,
+        'overdue_count': Bill.objects.filter(payment_status='overdue').count(),
+        'overdue_amount': Bill.objects.filter(payment_status='overdue').aggregate(t=Sum('balance'))['t'] or 0,
+        'recent_batches': BillingBatch.objects.exclude(status='discarded')[:3],
+        # kept for older templates and tests
+        'pending_requests': tasks[2]['count'],
     }
-    
     return render(request, 'staff/dashboard.html', context)
 
 
@@ -281,7 +227,9 @@ def staff_activities(request):
 
     activities = []
     # Collect payments
-    for p in Payment.objects.select_related('customer', 'bill').order_by('-payment_date')[:500]:
+    # "pending" payments are only opened payment pages, not payments
+    for p in Payment.objects.exclude(payment_status__in=['pending', 'processing']) \
+            .select_related('customer', 'bill').order_by('-payment_date')[:500]:
         activities.append({
             'when': p.payment_date,
             'type': 'payment',
@@ -346,7 +294,9 @@ def create_bill(request):
             bill = form.save(commit=False)
             bill.created_by = request.user
             bill.save()
-            messages.success(request, f'Bill created successfully for {bill.customer.get_full_name()}.')
+            notices.bill_ready(bill)
+            messages.success(request, f'Bill created for {bill.customer.get_full_name()}. '
+                                      'The customer is told by text message and email.')
             return redirect('billing:staff_dashboard')
     else:
         form = BillCreateForm(purok=purok, without_bill_this_month=without_bill)
@@ -770,3 +720,16 @@ def staff_reports(request):
         'export_url': export_url,
     }
     return render(request, 'staff/reports.html', context)
+
+
+@login_required
+def staff_guide(request):
+    """Printable step-by-step guide for staff."""
+    if not request.user.is_staff_member:
+        messages.error(request, 'Access denied.')
+        return redirect('core:home')
+    from django.conf import settings as conf
+    return render(request, 'staff/guide.html', {
+        'due_days': conf.NOTIFICATION_DAYS_BEFORE_DUE,
+        'cut_days': conf.NOTIFICATION_DAYS_BEFORE_DISCONNECTION,
+    })

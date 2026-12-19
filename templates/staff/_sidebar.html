@@ -1,7 +1,8 @@
 {% load awas %}
 <small>Daily work</small>
 <a href="{% url 'billing:staff_dashboard' %}" {% current '/billing/staff/dashboard/' '/billing/staff/activities/' %}>Staff home</a>
-<a href="{% url 'billing:create_bill' %}" {% current '/billing/staff/bills/' %}>Enter readings and bills</a>
+<a href="{% url 'billing:monthly_billing' %}" {% current '/billing/staff/monthly-billing/' %}>Monthly billing</a>
+<a href="{% url 'billing:create_bill' %}" {% current '/billing/staff/bills/' %}>One bill</a>
 <a href="{% url 'payments:staff_payment_list' %}" {% current '/payments/staff/payments/' '/payments/staff/record/' '/payments/staff/walk-in/' '/payments/staff/verify/' %}>Payments</a>
 <a href="{% url 'payments:pending_payment_proofs' %}" {% current '/payments/staff/proofs/pending/' '/payments/staff/proofs/verify/' %}>GCash proofs to check</a>
 <a href="{% url 'billing:membership_requests' %}" {% current '/billing/staff/membership-requests/' %}>New member requests</a>
@@ -12,6 +13,7 @@
 <a href="{% url 'billing:water_updates_list' %}" {% current '/billing/staff/water-updates/' %}>Advisories</a>
 <a href="{% url 'billing:staff_reports' %}" {% current '/billing/staff/reports/' %}>Monthly reports</a>
 <a href="{% url 'payments:payment_proof_audit_logs' %}" {% current '/payments/staff/proofs/audit-logs/' %}>Proof check history</a>
+<a href="{% url 'billing:staff_guide' %}" {% current '/billing/staff/guide/' %}>Staff guide</a>
 
 {% if user.is_admin %}
 <small>Administrator</small>

@@ -8,6 +8,33 @@ databases:
     user: awas
     postgresMajorVersion: "16"
 
+# Settings shared by the website and the daily job. Fill the empty ones in the Render dashboard.
+envVarGroups:
+  - name: awas-staging-shared
+    envVars:
+      - key: DJANGO_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SITE_URL
+        value: ""          # the site's address, e.g. https://awas-staging.onrender.com
+      - key: SMS_PROVIDER
+        value: console     # "semaphore" to send real texts
+      - key: SEMAPHORE_API_KEY
+        value: ""
+      - key: SEMAPHORE_SENDER_NAME
+        value: ""
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.console.EmailBackend   # smtp backend for Brevo
+      - key: EMAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: EMAIL_HOST_USER
+        value: ""
+      - key: EMAIL_HOST_PASSWORD
+        value: ""
+      - key: DEFAULT_FROM_EMAIL
+        value: ""
+
 services:
   - type: web
     name: awas-staging
@@ -17,10 +44,7 @@ services:
     branch: main
     healthCheckPath: /healthz/
     envVars:
-      - key: DJANGO_ENV
-        value: production
-      - key: SECRET_KEY
-        generateValue: true
+      - fromGroup: awas-staging-shared
       - key: DATABASE_URL
         fromDatabase:
           name: awas-staging-db
@@ -39,3 +63,21 @@ services:
         sync: false
       - key: R2_SECRET_ACCESS_KEY
         sync: false
+
+  # Daily job at 7 AM Manila time (23:00 UTC): overdue bills and reminders
+  - type: cron
+    name: awas-staging-daily
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    schedule: "0 23 * * *"
+    dockerCommand: python manage.py daily_tasks
+    envVars:
+      - fromGroup: awas-staging-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: awas-staging-db
+          property: connectionString
+      - key: ALLOWED_HOSTS
+        value: localhost

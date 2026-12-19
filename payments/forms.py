@@ -129,8 +129,8 @@ class PaymentVerificationActionForm(forms.Form):
     """Form for staff to verify or reject payment proofs"""
     
     ACTION_CHOICES = [
-        ('verified', 'Verify Payment'),
-        ('rejected', 'Reject Payment'),
+        ('verified', 'Accept: the payment is in our GCash account'),
+        ('rejected', 'Reject: we cannot find this payment, or the amount is wrong'),
     ]
     
     action = forms.ChoiceField(
@@ -142,7 +142,6 @@ class PaymentVerificationActionForm(forms.Form):
         widget=forms.Textarea(attrs={
             'class': 'form-control',
             'rows': 3,
-            'placeholder': 'Enter reason for verification or rejection',
             'required': 'required'
         }),
         required=True

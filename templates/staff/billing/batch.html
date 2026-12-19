@@ -1,0 +1,105 @@
+{% extends 'staff/base_staff.html' %}
+{% load awas %}
+{% block title %}{{ batch.billing_month|date:'F Y' }} readings{% endblock %}
+{% block staff_content %}
+<a class="aw-back" href="{% url 'billing:monthly_billing' %}">Monthly billing</a>
+<div class="aw-page-head">
+  <h1>{{ batch.billing_month|date:'F Y' }} · {% if batch.purok_number %}Purok {{ batch.purok_number }}{% else %}All puroks{% endif %}</h1>
+  <p>Sheet "{{ batch.file_name }}" uploaded {{ batch.created_at|date:'F j, g:i A' }}{% if batch.created_by %} by {{ batch.created_by.get_full_name|default:batch.created_by.username }}{% endif %}.
+     Due {{ batch.due_date|date:'F j, Y' }} · disconnection {{ batch.disconnection_date|date:'F j, Y' }}.</p>
+</div>
+
+<div class="aw-stack">
+{% if batch.status == 'draft' %}
+  <section class="aw-panel" aria-labelledby="sum-h" style="max-width:760px">
+    <div class="aw-panel-head"><h2 id="sum-h">Check results</h2><span>No bills created yet</span></div>
+    <div class="aw-panel-body">
+      <dl class="aw-dl aw-dl-left">
+        <dt><span class="aw-tag aw-tag-paid">Ready</span></dt><dd>{{ counts.ok }} row{{ counts.ok|pluralize }}</dd>
+        <dt><span class="aw-tag aw-tag-due">Check this</span></dt><dd>{{ counts.warn }} row{{ counts.warn|pluralize }}: unusual, but can be billed</dd>
+        <dt><span class="aw-tag aw-tag-overdue">Cannot bill</span></dt><dd>{{ counts.error }} row{{ counts.error|pluralize }}: left out</dd>
+        <dt><span class="aw-tag aw-tag-neutral">No reading</span></dt><dd>{{ counts.skip }} row{{ counts.skip|pluralize }}: left out</dd>
+      </dl>
+      <div class="aw-due-block">
+        <span class="aw-due-label">{{ billable_count }} bill{{ billable_count|pluralize }} will be created, totalling</span>
+        <strong class="aw-due-amount">{{ billable_total|peso }}</strong>
+      </div>
+      {% if billable_count %}
+      <form method="post" action="{% url 'billing:submit_billing_batch' batch.id %}" class="aw-form">
+        {% csrf_token %}
+        {% if counts.warn %}
+        <label class="aw-check" for="checked_warnings"><input type="checkbox" id="checked_warnings" name="checked_warnings" value="1" required><span>I checked the {{ counts.warn }} row{{ counts.warn|pluralize }} marked <b>Check this</b> and the readings are right.</span></label>
+        {% endif %}
+        <div class="aw-row">
+          <button type="submit" class="aw-btn aw-btn-primary" data-busy-text="Creating bills…">Create {{ billable_count }} bill{{ billable_count|pluralize }} and tell the customers</button>
+        </div>
+      </form>
+      {% endif %}
+      <div class="aw-row" style="margin-top:var(--space-4)">
+        <a href="{% url 'billing:monthly_billing' %}{% if batch.purok_number %}?purok={{ batch.purok_number }}{% endif %}">Upload a corrected sheet</a>
+        <form method="post" action="{% url 'billing:discard_billing_batch' batch.id %}" style="margin:0">{% csrf_token %}<button type="submit" class="aw-btn aw-btn-link">Set this sheet aside</button></form>
+      </div>
+    </div>
+  </section>
+
+  {% if counts.error %}
+  <div class="aw-callout aw-callout-err" style="max-width:760px"><b>{{ counts.error }} row{{ counts.error|pluralize:" is,s are" }} left out</b>Fix {{ counts.error|pluralize:"it,them" }} in the sheet and upload it again, or create the other bills now and bill {{ counts.error|pluralize:"this customer,these customers" }} later.</div>
+  {% endif %}
+  {% if missing %}
+  <details class="aw-details" style="max-width:760px">
+    <summary>{{ missing|length }} customer{{ missing|length|pluralize }} to bill {{ missing|length|pluralize:"is,are" }} not in this sheet</summary>
+    <p>{% for c in missing %}{{ c.get_full_name }} ({{ c.water_meter_id|default:"no meter number" }}{% if not batch.purok_number %}, Purok {{ c.purok_number }}{% endif %}){% if not forloop.last %}; {% endif %}{% endfor %}</p>
+  </details>
+  {% endif %}
+
+{% elif batch.status == 'submitted' %}
+  <div class="aw-callout aw-callout-ok" style="max-width:760px"><b>{{ batch.bills.count }} bill{{ batch.bills.count|pluralize }} created on {{ batch.submitted_at|date:'F j, g:i A' }}</b>Total {{ billed_total|peso }}. Customers were told by text message, email and in the app.</div>
+  <section class="aw-panel" style="max-width:760px">
+    <div class="aw-panel-head"><h2>Made a mistake?</h2></div>
+    <div class="aw-panel-body">
+      {% if undo_blocker %}
+        <p style="margin:0">{{ undo_blocker }}</p>
+      {% else %}
+        <p>You can remove all bills from this sheet until <b>{{ batch.undo_deadline|date:'F j, g:i A' }}</b>. Customers are told the bill was cancelled. Then upload a corrected sheet.</p>
+        <form method="post" action="{% url 'billing:undo_billing_batch' batch.id %}">{% csrf_token %}
+          <button type="submit" class="aw-btn aw-btn-danger" data-busy-text="Removing bills…">Undo: remove these {{ batch.bills.count }} bills</button>
+        </form>
+      {% endif %}
+      <p class="aw-body-sm aw-muted" style="margin:var(--space-3) 0 0">To fix one bill only, open it from the table below and change the reading.</p>
+    </div>
+  </section>
+{% else %}
+  <div class="aw-callout" style="max-width:760px"><b>{% if batch.status == 'undone' %}These bills were removed on {{ batch.undone_at|date:'F j, g:i A' }}{% if batch.undone_by %} by {{ batch.undone_by.get_full_name|default:batch.undone_by.username }}{% endif %}{% else %}This sheet was set aside{% endif %}</b>No bills from this sheet remain. <a href="{% url 'billing:monthly_billing' %}">Upload a new sheet</a>.</div>
+{% endif %}
+
+<section aria-labelledby="rows-h">
+  <h2 id="rows-h" class="aw-h3">Every row in the sheet</h2>
+  <div class="aw-table-wrap">
+    <table class="aw-table">
+      <thead><tr>
+        <th scope="col">Row</th><th scope="col">Meter</th><th scope="col">Customer</th>
+        <th scope="col" class="aw-num">Last</th><th scope="col" class="aw-num">This month</th>
+        <th scope="col" class="aw-num">Used</th><th scope="col" class="aw-num">Amount</th><th scope="col">Result</th>
+      </tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr{% if r.status == 'error' %} class="aw-r-err"{% elif r.status == 'warn' %} class="aw-r-warn"{% endif %}>
+          <td>{{ r.row_number }}</td>
+          <td>{{ r.meter_id|default:"—" }}</td>
+          <td>{% if r.customer %}{{ r.customer.get_full_name }}{% else %}{{ r.name|default:"—" }}{% endif %}</td>
+          <td class="aw-num">{{ r.previous_reading|floatformat:"-2"|default:"" }}</td>
+          <td class="aw-num">{% if r.present_reading is not None %}{{ r.present_reading|floatformat:"-2" }}{% else %}{{ r.present_reading_text }}{% endif %}</td>
+          <td class="aw-num">{% if r.consumption is not None %}{{ r.consumption|floatformat:"-2" }} m³{% endif %}</td>
+          <td class="aw-num">{% if r.amount is not None %}{{ r.amount|peso }}{% endif %}</td>
+          <td>
+            {% if r.bill %}<a href="{% url 'billing:bill_detail' r.bill.id %}">Billed</a>{% elif r.status == 'ok' %}<span class="aw-tag aw-tag-paid">Ready</span>{% elif r.status == 'warn' %}<span class="aw-tag aw-tag-due">Check this</span>{% elif r.status == 'error' %}<span class="aw-tag aw-tag-overdue">Cannot bill</span>{% else %}<span class="aw-tag aw-tag-neutral">No reading</span>{% endif %}
+            {% if r.message %}<span class="aw-msg" style="font-weight:400">{{ r.message }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+{% endblock %}

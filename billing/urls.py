@@ -1,6 +1,6 @@
 from django.urls import path
 from django.views.generic import RedirectView
-from . import views
+from . import views, views_batches
 
 app_name = 'billing'
 
@@ -15,6 +15,14 @@ urlpatterns = [
     path('staff/dashboard/', views.staff_dashboard, name='staff_dashboard'),
     path('staff/activities/', views.staff_activities, name='staff_activities'),
     path('staff/bills/create/', views.create_bill, name='create_bill'),
+    # Monthly billing from a spreadsheet
+    path('staff/monthly-billing/', views_batches.monthly_billing, name='monthly_billing'),
+    path('staff/monthly-billing/sheet/', views_batches.download_reading_sheet, name='download_reading_sheet'),
+    path('staff/monthly-billing/<int:batch_id>/', views_batches.billing_batch, name='billing_batch'),
+    path('staff/monthly-billing/<int:batch_id>/create-bills/', views_batches.submit_billing_batch, name='submit_billing_batch'),
+    path('staff/monthly-billing/<int:batch_id>/discard/', views_batches.discard_billing_batch, name='discard_billing_batch'),
+    path('staff/monthly-billing/<int:batch_id>/undo/', views_batches.undo_billing_batch, name='undo_billing_batch'),
+    path('staff/guide/', views.staff_guide, name='staff_guide'),
     path('staff/bills/<int:bill_id>/edit/', views.edit_bill, name='edit_bill'),
     path('staff/customers/', views.customer_list, name='customer_list'),
     path('staff/customers/<int:customer_id>/', views.customer_detail, name='customer_detail'),

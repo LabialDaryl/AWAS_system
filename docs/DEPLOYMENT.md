@@ -116,13 +116,32 @@ Render's paid PostgreSQL plans take daily backups. Check the retention period on
 
 ## 7. Daily jobs
 
-Until Phase 3 adds a scheduler, run this once a day so bills turn overdue on their due date:
+`python manage.py daily_tasks` runs once a day. It:
 
-```
-python manage.py check_billing_data --fix
-```
+- marks bills **overdue** after their due date;
+- reminds customers `NOTIFICATION_DAYS_BEFORE_DUE` days before a bill is due (default 5);
+- warns customers `NOTIFICATION_DAYS_BEFORE_DISCONNECTION` days before the disconnection date (default 1).
 
-On Render, this can be a **Cron Job** service running the same Docker image.
+Each reminder is sent once per bill, so running it twice in a day is harmless.
+`python manage.py daily_tasks --dry-run` shows what it would do without sending anything.
+
+- **Render:** `render.yaml` adds the Cron Job `awas-staging-daily` at 7 AM Manila time (23:00 UTC). It shares its settings with the website through the `awas-staging-shared` group.
+- **Windows PC:** Task Scheduler → Create Basic Task → Daily, 7:00 AM → Start a program:
+  `C:\Users\<you>\CascadeProjects\Awas\venv\Scripts\python.exe` with arguments `manage.py daily_tasks` and "Start in" set to the project folder.
+
+`python manage.py check_billing_data` (report only) is still useful once a week to spot data problems.
+
+### Messages to customers
+
+Customers get an in-app notice, a text message and an email when a bill is created, a payment is accepted or rejected, a bill is cancelled, staff reply to a request, and for the daily reminders.
+
+| What | Settings |
+|---|---|
+| SMS (Semaphore) | `SMS_PROVIDER=semaphore`, `SEMAPHORE_API_KEY`, optional `SEMAPHORE_SENDER_NAME` (must be approved by Semaphore) |
+| Email (Brevo, free for 300 a day) | `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=smtp-relay.brevo.com`, `EMAIL_PORT=587`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` from Brevo → SMTP & API, `DEFAULT_FROM_EMAIL` (a sender verified in Brevo) |
+| Links in messages | `SITE_URL`, the site's public address |
+
+Until these are set, SMS and email are only written to the log, so nothing reaches customers by accident.
 
 ---
 

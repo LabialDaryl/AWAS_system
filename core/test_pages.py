@@ -69,7 +69,8 @@ class PublicPagesTest(PageSetup):
     def test_gcash_number_hidden_until_set(self):
         self.client.login(username='ana', password='pw-12345')
         url = reverse('payments:payment_instructions', args=[self.bill.id])
-        self.assertNotContains(self.client.get(url), 'GCash number')
+        with self.settings(GCASH_NUMBER='', GCASH_ACCOUNT_NAME=''):
+            self.assertNotContains(self.client.get(url), 'GCash number')
         with self.settings(GCASH_NUMBER='0917 555 0000', GCASH_ACCOUNT_NAME='Barangay Water Office'):
             response = self.client.get(url)
         self.assertContains(response, '0917 555 0000')
